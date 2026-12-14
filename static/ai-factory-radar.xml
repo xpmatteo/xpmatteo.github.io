@@ -11,98 +11,98 @@
       <link>https://scottrfrancis.wordpress.com/2026/12/13/what-twelve-nights-of-a-small-software-factory-taught-me/</link>
       <guid isPermaLink="true">https://scottrfrancis.wordpress.com/2026/12/13/what-twelve-nights-of-a-small-software-factory-taught-me/</guid>
       <pubDate>Mon, 14 Dec 2026 07:00:00 GMT</pubDate>
-      <description>Scott R. Francis — 13 dicembre. Orchestratore indipendente, test di accettazione separati dall'implementazione e gate prima del merge. Lezione: diagnosticare gli errori prima di aggiungere retry. Esperienza breve; testo integrale non verificato.</description>
+      <description>&lt;p&gt;&lt;strong&gt;Scott R. Francis — 13 dicembre 2026&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa hanno costruito.&lt;/strong&gt; Dodici notti di sperimentazione con una piccola factory, il cui orchestratore è stato scritto dagli agenti stessi.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa c'è di nuovo e notevole.&lt;/strong&gt; Un agente scrive i test di accettazione, un altro implementa il codice e un gate verifica entrambi prima del merge. Ripetere una run fallita raramente aiuta: il difetto può essere nella specifica, nei test o nell'orchestratore. Con modelli frontier, workflow più leggeri sono risultati più economici e veloci. L'autore usa benchmark specifici del progetto per scegliere modello e harness; l'attenzione umana è risultata il costo maggiore.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Lezione tecnica.&lt;/strong&gt; Prima di introdurre retry e gate, classificare gli errori osservati e misurare se il controllo aggiuntivo li previene.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Limiti delle evidenze.&lt;/strong&gt; Esperienza individuale breve; il rapporto precedente si basava su estratti indicizzati, non sul testo integrale. Fonte storica non riverificata in questo aggiornamento.&lt;/p&gt;</description>
     </item>
     <item>
       <title>From Prompt to Solution: The Platform Behind 30,000 AI-Built Apps at Uber</title>
       <link>https://www.uber.com/us/en/blog/ai-vibe-coding/</link>
       <guid isPermaLink="true">https://www.uber.com/us/en/blog/ai-vibe-coding/</guid>
       <pubDate>Sun, 13 Dec 2026 07:00:00 GMT</pubDate>
-      <description>Uber Engineering — 10 dicembre. Vibe e agenti di supporto. Lezione: trasformare il feedback degli utenti in verifiche automatiche. Il numero di app non misura la qualità.</description>
+      <description>&lt;p&gt;&lt;strong&gt;Uber Engineering — 10 dicembre 2026&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa hanno costruito.&lt;/strong&gt; Vibe è una piattaforma interna per produrre applicazioni tramite agenti; il team usa una factory anche per sviluppare e mantenere Vibe.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa c'è di nuovo e notevole.&lt;/strong&gt; Quando un utente segnala un problema, il team aggiunge una verifica basata sulle sue esigenze. Un agente monitora Slack, investiga le segnalazioni e individua quelle da escalare agli umani. Uber riporta 30.000 applicazioni create.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Lezione tecnica.&lt;/strong&gt; Chiudere il ciclo tra supporto e verifiche: ogni problema reale può diventare una nuova regression check per la factory.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Limiti delle evidenze.&lt;/strong&gt; Il numero di applicazioni non misura qualità o utilizzo effettivo; singoli autori non verificati. Fonte storica non riverificata in questo aggiornamento.&lt;/p&gt;</description>
     </item>
     <item>
       <title>Uber’s Approach to Running a Software Factory</title>
       <link>https://podcasts.apple.com/az/podcast/ubers-approach-to-running-a-software-factory/id1019576853?i=1000805031032</link>
       <guid isPermaLink="true">https://podcasts.apple.com/az/podcast/ubers-approach-to-running-a-software-factory/id1019576853?i=1000805031032</guid>
       <pubDate>Sun, 13 Dec 2026 07:00:00 GMT</pubDate>
-      <description>Uday Kiran Medisetty — 1 dicembre. Infrastruttura indipendente dai modelli. Lezione: benchmark specifici per scegliere modelli in base a qualità e costo.</description>
+      <description>&lt;p&gt;&lt;strong&gt;Uday Kiran Medisetty, Uber — 1 dicembre 2026&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa hanno costruito.&lt;/strong&gt; Intervista di 74 minuti sull'infrastruttura interna della software factory di Uber.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa c'è di nuovo e notevole.&lt;/strong&gt; La piattaforma è concepita per essere indipendente da modelli e harness, con attenzione a osservabilità e costi. Per ogni agente specializzato occorre definire metriche di risultato e benchmark di valutazione.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Lezione tecnica.&lt;/strong&gt; Scegliere modello e harness tramite eval specifiche del compito, anziché imporre un unico modello per tutta la factory. Approfondimento tecnico: https://www.uber.com/us/en/blog/efficient-software-factory/ (27 agosto 2026).&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Limiti delle evidenze.&lt;/strong&gt; Resoconto sintetico dell'intervista; non sono disponibili qui misurazioni comparative complete. Fonte storica non riverificata in questo aggiornamento.&lt;/p&gt;</description>
     </item>
     <item>
       <title>Building a Software Factory</title>
       <link>https://runway.com/news/engineering/building-a-software-factory</link>
       <guid isPermaLink="true">https://runway.com/news/engineering/building-a-software-factory</guid>
       <pubDate>Sat, 12 Dec 2026 07:00:00 GMT</pubDate>
-      <description>Alejandro Alvarez, Runway — 20 novembre. Delega progressiva delle fasi di delivery. Lezione: definire criteri di successo prima di automatizzare. Metriche autodichiarate.</description>
+      <description>&lt;p&gt;&lt;strong&gt;Alejandro Alvarez, Runway — 20 novembre 2026&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa hanno costruito.&lt;/strong&gt; Il team ha delegato progressivamente agli agenti sette fasi della delivery, dalla scrittura del codice alla gestione dei problemi dopo il merge.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa c'è di nuovo e notevole.&lt;/strong&gt; Il tempo mediano alla prima approvazione sarebbe sceso da due ore a cinque minuti; la quota di PR prodotte da cloud agent sarebbe salita dallo 0,1% al 38%. Le PR integrate settimanalmente sono più che raddoppiate, senza aumento dichiarato della frequenza dei revert.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Lezione tecnica.&lt;/strong&gt; Definire i criteri di successo prima di automatizzare ogni fase, confrontandoli con la baseline umana e monitorando indicatori di qualità.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Limiti delle evidenze.&lt;/strong&gt; Metriche autodichiarate; non dimostrano un aumento equivalente del valore consegnato. Fonte storica non riverificata in questo aggiornamento.&lt;/p&gt;</description>
     </item>
     <item>
       <title>How a 12-person agency runs on coding agents</title>
       <link>https://www.codeline.co/work/how-a-12-person-agency-runs-on-coding-agents</link>
       <guid isPermaLink="true">https://www.codeline.co/work/how-a-12-person-agency-runs-on-coding-agents</guid>
       <pubDate>Sat, 12 Dec 2026 07:00:00 GMT</pubDate>
-      <description>Florian Narr — 8 dicembre. Ticketing e orchestratore interni. Lezione: progettare insieme gestione del lavoro e orchestrazione. Risultati autodichiarati.</description>
+      <description>&lt;p&gt;&lt;strong&gt;Florian Narr — 8 dicembre 2026&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa hanno costruito.&lt;/strong&gt; Una software agency di dodici persone ha sviluppato due strumenti interni per organizzare il lavoro degli agenti.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa c'è di nuovo e notevole.&lt;/strong&gt; Rome è un sistema di ticketing concepito per agenti; fleet è l'orchestratore. L'azienda dichiara di essere passata da un paio di deployment mensili a deployment quasi quotidiani.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Lezione tecnica.&lt;/strong&gt; Progettare insieme gestione del lavoro e orchestrazione: il ticketing è parte della factory, non soltanto un sistema esterno da cui prelevare task.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Limiti delle evidenze.&lt;/strong&gt; Risultati autodichiarati; non sono disponibili dati comparabili su qualità, costi e dimensione delle modifiche. Fonte storica non riverificata in questo aggiornamento.&lt;/p&gt;</description>
     </item>
     <item>
       <title>What happens when every engineer runs their own software factory</title>
       <link>https://zapier.com/blog/software-factory-every-engineer/</link>
       <guid isPermaLink="true">https://zapier.com/blog/software-factory-every-engineer/</guid>
       <pubDate>Sat, 12 Dec 2026 07:00:00 GMT</pubDate>
-      <description>Jay Ayinla, Zapier — 30 novembre. Factory con merge request concatenate e domande di design. Lezione: risolvere le ambiguità in modo asincrono.</description>
+      <description>&lt;p&gt;&lt;strong&gt;Jay Ayinla, Zapier — 30 novembre 2026&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa hanno costruito.&lt;/strong&gt; Un esempio di factory personale utilizzata per trasformare il prototipo di un designer in lavoro di implementazione.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa c'è di nuovo e notevole.&lt;/strong&gt; In circa due ore la factory ha prodotto un epic, 16 merge request concatenate dietro un feature flag e un documento con 19 domande di design. Il designer ha risposto nel documento e le risposte sono state inoltrate alle sessioni degli agenti interessati.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Lezione tecnica.&lt;/strong&gt; Gestire le ambiguità in modo asincrono: instradare ogni risposta all'agente che la necessita senza bloccare l'intero workflow. Le modifiche concatenate e i feature flag aiutano a integrare incrementi.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Limiti delle evidenze.&lt;/strong&gt; Singolo episodio riportato; non prova che le 16 modifiche fossero tutte pronte per la produzione. Fonte storica non riverificata in questo aggiornamento.&lt;/p&gt;</description>
     </item>
     <item>
       <title>Rebuilding an Enterprise Software Development Lifecycle Around Coding Agents</title>
       <link>https://arcxiv.org/abs/2612.15607</link>
       <guid isPermaLink="true">https://arcxiv.org/abs/2612.15607</guid>
       <pubDate>Fri, 11 Dec 2026 07:00:00 GMT</pubDate>
-      <description>Remo H. Jansen e altri — 9 dicembre. Prototipi eseguibili, flusso pull e verifiche automatiche. Lezione: ridurre la pianificazione quando sperimentare costa meno. Solo abstract consultato; link da riconfermare.</description>
+      <description>&lt;p&gt;&lt;strong&gt;Remo H. Jansen, Sarah Kellerman, Barry Owens, Anthony Siggers e Kiara McFadden — 9 dicembre 2026&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa hanno costruito.&lt;/strong&gt; Esperienza industriale relativa a Broker WorkBench, piattaforma per il mercato assicurativo londinese.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa c'è di nuovo e notevole.&lt;/strong&gt; Gli esperti di dominio costruiscono prototipi usa e getta che gli agenti trasformano in requisiti comportamentali. Le cerimonie Scrum sono state prima automatizzate e poi eliminate. Il team è passato a flusso pull, senza sprint planning e stime, con tipi statici, schemi, business rules e test come verifiche. Riporta 12 mesi di anticipo e 40% di riduzione dei costi.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Lezione tecnica.&lt;/strong&gt; Quando prototipare e verificare costa meno che stimare, eliminare attività di pianificazione superflue anziché automatizzarle.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Limiti delle evidenze.&lt;/strong&gt; Singolo caso senza gruppo di controllo; solo abstract consultato nel rapporto precedente; link e dati da riconfermare. Fonte storica non riverificata in questo aggiornamento.&lt;/p&gt;</description>
     </item>
     <item>
       <title>Touring Pulley’s Software Factory</title>
       <link>https://www.lesswrong.com/posts/Lrrnm3iujc6hgRXsC/touring-pulley-s-software-factory</link>
       <guid isPermaLink="true">https://www.lesswrong.com/posts/Lrrnm3iujc6hgRXsC/touring-pulley-s-software-factory</guid>
       <pubDate>Thu, 10 Dec 2026 07:00:00 GMT</pubDate>
-      <description>Gordon Seidoh Worley — 1 dicembre. Aumento dichiarato delle PR per engineer. Lezione: misurare il team, non soltanto la generazione. Le PR non misurano il valore.</description>
+      <description>&lt;p&gt;&lt;strong&gt;Gordon Seidoh Worley, Head of Engineering di Pulley — 1 dicembre 2026&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa hanno costruito.&lt;/strong&gt; Un'azienda di software per permessi edilizi racconta il passaggio dalla scrittura manuale del codice alla produzione tramite agenti.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa c'è di nuovo e notevole.&lt;/strong&gt; Il responsabile engineering riporta un aumento da circa 6 a oltre 40 pull request settimanali per engineer, più di 6,6 volte.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Lezione tecnica.&lt;/strong&gt; Misurare la capacità dell'intero team, non soltanto la velocità di generazione di un agente. Affiancare alle PR indicatori di valore e qualità.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Limiti delle evidenze.&lt;/strong&gt; Metriche autodichiarate; il precedente rapporto non approfondiva tutti i dettagli implementativi. Il volume di PR non equivale a valore consegnato. Fonte storica non riverificata in questo aggiornamento.&lt;/p&gt;</description>
     </item>
     <item>
       <title>Agentic SDLC at Careem</title>
       <link>https://engineering.careem.com/tech/posts/agentic-sdlc-at-careem-running-the-software-life-cycle-with-ai-agents</link>
       <guid isPermaLink="true">https://engineering.careem.com/tech/posts/agentic-sdlc-at-careem-running-the-software-life-cycle-with-ai-agents</guid>
       <pubDate>Wed, 09 Dec 2026 07:00:00 GMT</pubDate>
-      <description>Raahim Nadeem — 8 dicembre. SuperAgent, workflow persistenti e sandbox. Lezione: calibrare l'autonomia in base alla criticità. Metriche autodichiarate.</description>
+      <description>&lt;p&gt;&lt;strong&gt;Raahim Nadeem, Careem — 8 dicembre 2026&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa hanno costruito.&lt;/strong&gt; SuperAgent è una piattaforma interna che orchestra agenti specializzati dai requisiti alle operazioni in produzione.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa c'è di nuovo e notevole.&lt;/strong&gt; LangGraph gestisce workflow predefiniti con stato persistente; Claude SDK le attività aperte. Gli agenti possono partire da eventi Jira, alert e vulnerabilità. Sandbox isolate, autorizzazioni centralizzate e audit. Approvazione umana per passaggi critici, merge autonomo per lavori ordinari su servizi meno critici. Careem riporta oltre il 90% di PR con codice AI e oltre l'80% di incremento dei deployment per engineer.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Lezione tecnica.&lt;/strong&gt; Riutilizzare agenti e meccanismi di approvazione in modalità interattiva e autonoma, calibrando l'autonomia sulla criticità del servizio.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Limiti delle evidenze.&lt;/strong&gt; Metriche autodichiarate; non equivalgono necessariamente a produttività o qualità. Fonte storica non riverificata in questo aggiornamento.&lt;/p&gt;</description>
     </item>
     <item>
       <title>Meet the Software Factory</title>
       <link>https://patrickarobinson.com/blog/meet-the-software-factory/</link>
       <guid isPermaLink="true">https://patrickarobinson.com/blog/meet-the-software-factory/</guid>
       <pubDate>Wed, 09 Dec 2026 07:00:00 GMT</pubDate>
-      <description>Patrick A. Robinson — 5 novembre. Pipeline con test e reviewer indipendente. Lezione: circuit breaker dopo tre tentativi. Esperienza individuale.</description>
+      <description>&lt;p&gt;&lt;strong&gt;Patrick A. Robinson — 5 novembre 2026&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa hanno costruito.&lt;/strong&gt; Uno sviluppatore indipendente ha trasformato il processo manuale in una pipeline plan, build, check, ship.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa c'è di nuovo e notevole.&lt;/strong&gt; La validazione combina test deterministici e un reviewer LLM con contesto indipendente. Se la verifica fallisce, si torna alla costruzione, ma dopo tre tentativi falliti il task viene sospeso per intervento umano.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Lezione tecnica.&lt;/strong&gt; Introdurre un circuit breaker: limitare i retry e passare a un umano quando l'agente non converge, evitando costi e loop inutili.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Limiti delle evidenze.&lt;/strong&gt; Esperienza individuale senza evidenze quantitative su larga scala. Fonte storica non riverificata in questo aggiornamento.&lt;/p&gt;</description>
     </item>
     <item>
       <title>Running a Coding Agent Fleet</title>
       <link>https://vanducng.dev/2026/11/10/running-a-coding-agent-fleet-part-1-foundation-day/</link>
       <guid isPermaLink="true">https://vanducng.dev/2026/11/10/running-a-coding-agent-fleet-part-1-foundation-day/</guid>
       <pubDate>Tue, 08 Dec 2026 07:00:00 GMT</pubDate>
-      <description>vanducng — 10 novembre. Fleet distribuita. Lezione: trasformare istruzioni Markdown in vincoli automatici.</description>
+      <description>&lt;p&gt;&lt;strong&gt;vanducng — 10 novembre 2026&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa hanno costruito.&lt;/strong&gt; L'autore gestisce diversi team di agenti distribuiti su tre macchine.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa c'è di nuovo e notevole.&lt;/strong&gt; Ha progressivamente sostituito istruzioni testuali in AGENTS.md con controlli automatici, delegando agli agenti stessi la costruzione dei meccanismi di verifica.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Lezione tecnica.&lt;/strong&gt; Trasformare le regole Markdown in vincoli eseguibili quando possibile: una regola verificabile non dipende dalla capacità dell'agente di ricordare le istruzioni.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Limiti delle evidenze.&lt;/strong&gt; Il precedente rapporto non includeva metriche comparative o dettagli completi dei controlli. Fonte storica non riverificata in questo aggiornamento.&lt;/p&gt;</description>
     </item>
     <item>
       <title>Inside a Software Factory</title>
       <link>https://stackoverflow.blog/2026/11/20/dispatches-from-oreilly-inside-a-software-factory</link>
       <guid isPermaLink="true">https://stackoverflow.blog/2026/11/20/dispatches-from-oreilly-inside-a-software-factory</guid>
       <pubDate>Tue, 08 Dec 2026 07:00:00 GMT</pubDate>
-      <description>20 novembre. Squid e workflow componibili. Lezione: consentire interruzione, correzione e ripresa.</description>
+      <description>&lt;p&gt;&lt;strong&gt;20 novembre 2026 — Decoding AI&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa hanno costruito.&lt;/strong&gt; Resoconto della costruzione di Squid, una software factory la cui prima versione è stata abbandonata perché troppo complessa da controllare.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa c'è di nuovo e notevole.&lt;/strong&gt; La soluzione descritta privilegia workflow componibili, eseguibili da soli o in una pipeline autonoma, che si possono interrompere, correggere e riprendere. Un modello economico che genera un piano mediocre può costare più di un modello potente.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Lezione tecnica.&lt;/strong&gt; Progettare step riutilizzabili e riprendibili; valutare il costo complessivo del workflow, non soltanto quello dei token.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Limiti delle evidenze.&lt;/strong&gt; Autore individuale e metriche non identificati nel rapporto precedente. Fonte storica non riverificata in questo aggiornamento.&lt;/p&gt;</description>
     </item>
     <item>
       <title>Notes on Software Factories</title>
       <link>https://vladris.com/blog/2026/11/22/notes-on-software-factories.html</link>
       <guid isPermaLink="true">https://vladris.com/blog/2026/11/22/notes-on-software-factories.html</guid>
       <pubDate>Tue, 08 Dec 2026 07:00:00 GMT</pubDate>
-      <description>Vlad Ris — 22 novembre. Swarm e conflitti sui file condivisi. Lezione: progettare codebase e integrazione per la concorrenza.</description>
+      <description>&lt;p&gt;&lt;strong&gt;Vlad Ris — 22 novembre 2026&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa hanno costruito.&lt;/strong&gt; Esperimenti con uno swarm di agenti per lo sviluppo software.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa c'è di nuovo e notevole.&lt;/strong&gt; I primi problemi incontrati non erano nelle capacità degli agenti, bensì nei file condivisi e nelle politiche di merge: il lavoro parallelo crea conflitti anche quando ogni agente funziona.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Lezione tecnica.&lt;/strong&gt; Progettare confini delle modifiche e strategia di integrazione per la concorrenza; aggiungere agenti non basta se il merge è il collo di bottiglia.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Limiti delle evidenze.&lt;/strong&gt; Esperienza sperimentale; assenza di misure quantitative nel rapporto precedente. Fonte storica non riverificata in questo aggiornamento.&lt;/p&gt;</description>
     </item>
     <item>
       <title>Coding Agents and Software Factories Are Changing Product Development</title>
       <link>https://haandol.github.io/en/2026/11/23/software-factory-product-development.html</link>
       <guid isPermaLink="true">https://haandol.github.io/en/2026/11/23/software-factory-product-development.html</guid>
       <pubDate>Tue, 08 Dec 2026 07:00:00 GMT</pubDate>
-      <description>haandol — 23 novembre. Agenti sui propri prodotti attivati da alert CloudWatch. Lezione: collegare osservabilità e delivery.</description>
+      <description>&lt;p&gt;&lt;strong&gt;haandol — 23 novembre 2026&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa hanno costruito.&lt;/strong&gt; L'autore usa Codex per sviluppare e mantenere i propri prodotti EncBird e PixelBank.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa c'è di nuovo e notevole.&lt;/strong&gt; A partire da un allarme CloudWatch, un agente può investigare il problema, correggerlo, revisionare la modifica e aprire una PR nella stessa sessione.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Lezione tecnica.&lt;/strong&gt; Collegare direttamente osservabilità e delivery: un alert può generare una proposta di correzione verificabile invece di richiedere sempre triage manuale.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Limiti delle evidenze.&lt;/strong&gt; Non sono disponibili nel rapporto precedente frequenza di successo, costi o tasso di falsi positivi. Fonte storica non riverificata in questo aggiornamento.&lt;/p&gt;</description>
     </item>
   </channel>
 </rss>
