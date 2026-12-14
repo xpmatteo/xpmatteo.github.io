@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>AI Factory Radar</title>
+    <link>https://matteo.vaccari.name/</link>
+    <description>Esperienze di practitioner, non vendor, sulle AI software factories. Archivio delle segnalazioni AI: le fonti storiche non sono state riverificate per questa pubblicazione.</description>
+    <language>it</language>
+    <atom:link href="https://matteo.vaccari.name/ai-factory-radar.xml" rel="self" type="application/rss+xml"/>
+    <item>
+      <title>What Twelve Nights of a Small Software Factory Taught Me</title>
+      <link>https://scottrfrancis.wordpress.com/2026/12/13/what-twelve-nights-of-a-small-software-factory-taught-me/</link>
+      <guid isPermaLink="true">https://scottrfrancis.wordpress.com/2026/12/13/what-twelve-nights-of-a-small-software-factory-taught-me/</guid>
+      <pubDate>Mon, 14 Dec 2026 07:00:00 GMT</pubDate>
+      <description>Scott R. Francis — 13 dicembre. Orchestratore indipendente, test di accettazione separati dall'implementazione e gate prima del merge. Lezione: diagnosticare gli errori prima di aggiungere retry. Esperienza breve; testo integrale non verificato.</description>
+    </item>
+    <item>
+      <title>From Prompt to Solution: The Platform Behind 30,000 AI-Built Apps at Uber</title>
+      <link>https://www.uber.com/us/en/blog/ai-vibe-coding/</link>
+      <guid isPermaLink="true">https://www.uber.com/us/en/blog/ai-vibe-coding/</guid>
+      <pubDate>Sun, 13 Dec 2026 07:00:00 GMT</pubDate>
+      <description>Uber Engineering — 10 dicembre. Vibe e agenti di supporto. Lezione: trasformare il feedback degli utenti in verifiche automatiche. Il numero di app non misura la qualità.</description>
+    </item>
+    <item>
+      <title>Uber’s Approach to Running a Software Factory</title>
+      <link>https://podcasts.apple.com/az/podcast/ubers-approach-to-running-a-software-factory/id1019576853?i=1000805031032</link>
+      <guid isPermaLink="true">https://podcasts.apple.com/az/podcast/ubers-approach-to-running-a-software-factory/id1019576853?i=1000805031032</guid>
+      <pubDate>Sun, 13 Dec 2026 07:00:00 GMT</pubDate>
+      <description>Uday Kiran Medisetty — 1 dicembre. Infrastruttura indipendente dai modelli. Lezione: benchmark specifici per scegliere modelli in base a qualità e costo.</description>
+    </item>
+    <item>
+      <title>Building a Software Factory</title>
+      <link>https://runway.com/news/engineering/building-a-software-factory</link>
+      <guid isPermaLink="true">https://runway.com/news/engineering/building-a-software-factory</guid>
+      <pubDate>Sat, 12 Dec 2026 07:00:00 GMT</pubDate>
+      <description>Alejandro Alvarez, Runway — 20 novembre. Delega progressiva delle fasi di delivery. Lezione: definire criteri di successo prima di automatizzare. Metriche autodichiarate.</description>
+    </item>
+    <item>
+      <title>How a 12-person agency runs on coding agents</title>
+      <link>https://www.codeline.co/work/how-a-12-person-agency-runs-on-coding-agents</link>
+      <guid isPermaLink="true">https://www.codeline.co/work/how-a-12-person-agency-runs-on-coding-agents</guid>
+      <pubDate>Sat, 12 Dec 2026 07:00:00 GMT</pubDate>
+      <description>Florian Narr — 8 dicembre. Ticketing e orchestratore interni. Lezione: progettare insieme gestione del lavoro e orchestrazione. Risultati autodichiarati.</description>
+    </item>
+    <item>
+      <title>What happens when every engineer runs their own software factory</title>
+      <link>https://zapier.com/blog/software-factory-every-engineer/</link>
+      <guid isPermaLink="true">https://zapier.com/blog/software-factory-every-engineer/</guid>
+      <pubDate>Sat, 12 Dec 2026 07:00:00 GMT</pubDate>
+      <description>Jay Ayinla, Zapier — 30 novembre. Factory con merge request concatenate e domande di design. Lezione: risolvere le ambiguità in modo asincrono.</description>
+    </item>
+    <item>
+      <title>Rebuilding an Enterprise Software Development Lifecycle Around Coding Agents</title>
+      <link>https://arcxiv.org/abs/2612.15607</link>
+      <guid isPermaLink="true">https://arcxiv.org/abs/2612.15607</guid>
+      <pubDate>Fri, 11 Dec 2026 07:00:00 GMT</pubDate>
+      <description>Remo H. Jansen e altri — 9 dicembre. Prototipi eseguibili, flusso pull e verifiche automatiche. Lezione: ridurre la pianificazione quando sperimentare costa meno. Solo abstract consultato; link da riconfermare.</description>
+    </item>
+    <item>
+      <title>Touring Pulley’s Software Factory</title>
+      <link>https://www.lesswrong.com/posts/Lrrnm3iujc6hgRXsC/touring-pulley-s-software-factory</link>
+      <guid isPermaLink="true">https://www.lesswrong.com/posts/Lrrnm3iujc6hgRXsC/touring-pulley-s-software-factory</guid>
+      <pubDate>Thu, 10 Dec 2026 07:00:00 GMT</pubDate>
+      <description>Gordon Seidoh Worley — 1 dicembre. Aumento dichiarato delle PR per engineer. Lezione: misurare il team, non soltanto la generazione. Le PR non misurano il valore.</description>
+    </item>
+    <item>
+      <title>Agentic SDLC at Careem</title>
+      <link>https://engineering.careem.com/tech/posts/agentic-sdlc-at-careem-running-the-software-life-cycle-with-ai-agents</link>
+      <guid isPermaLink="true">https://engineering.careem.com/tech/posts/agentic-sdlc-at-careem-running-the-software-life-cycle-with-ai-agents</guid>
+      <pubDate>Wed, 09 Dec 2026 07:00:00 GMT</pubDate>
+      <description>Raahim Nadeem — 8 dicembre. SuperAgent, workflow persistenti e sandbox. Lezione: calibrare l'autonomia in base alla criticità. Metriche autodichiarate.</description>
+    </item>
+    <item>
+      <title>Meet the Software Factory</title>
+      <link>https://patrickarobinson.com/blog/meet-the-software-factory/</link>
+      <guid isPermaLink="true">https://patrickarobinson.com/blog/meet-the-software-factory/</guid>
+      <pubDate>Wed, 09 Dec 2026 07:00:00 GMT</pubDate>
+      <description>Patrick A. Robinson — 5 novembre. Pipeline con test e reviewer indipendente. Lezione: circuit breaker dopo tre tentativi. Esperienza individuale.</description>
+    </item>
+    <item>
+      <title>Running a Coding Agent Fleet</title>
+      <link>https://vanducng.dev/2026/11/10/running-a-coding-agent-fleet-part-1-foundation-day/</link>
+      <guid isPermaLink="true">https://vanducng.dev/2026/11/10/running-a-coding-agent-fleet-part-1-foundation-day/</guid>
+      <pubDate>Tue, 08 Dec 2026 07:00:00 GMT</pubDate>
+      <description>vanducng — 10 novembre. Fleet distribuita. Lezione: trasformare istruzioni Markdown in vincoli automatici.</description>
+    </item>
+    <item>
+      <title>Inside a Software Factory</title>
+      <link>https://stackoverflow.blog/2026/11/20/dispatches-from-oreilly-inside-a-software-factory</link>
+      <guid isPermaLink="true">https://stackoverflow.blog/2026/11/20/dispatches-from-oreilly-inside-a-software-factory</guid>
+      <pubDate>Tue, 08 Dec 2026 07:00:00 GMT</pubDate>
+      <description>20 novembre. Squid e workflow componibili. Lezione: consentire interruzione, correzione e ripresa.</description>
+    </item>
+    <item>
+      <title>Notes on Software Factories</title>
+      <link>https://vladris.com/blog/2026/11/22/notes-on-software-factories.html</link>
+      <guid isPermaLink="true">https://vladris.com/blog/2026/11/22/notes-on-software-factories.html</guid>
+      <pubDate>Tue, 08 Dec 2026 07:00:00 GMT</pubDate>
+      <description>Vlad Ris — 22 novembre. Swarm e conflitti sui file condivisi. Lezione: progettare codebase e integrazione per la concorrenza.</description>
+    </item>
+    <item>
+      <title>Coding Agents and Software Factories Are Changing Product Development</title>
+      <link>https://haandol.github.io/en/2026/11/23/software-factory-product-development.html</link>
+      <guid isPermaLink="true">https://haandol.github.io/en/2026/11/23/software-factory-product-development.html</guid>
+      <pubDate>Tue, 08 Dec 2026 07:00:00 GMT</pubDate>
+      <description>haandol — 23 novembre. Agenti sui propri prodotti attivati da alert CloudWatch. Lezione: collegare osservabilità e delivery.</description>
+    </item>
+  </channel>
+</rss>
