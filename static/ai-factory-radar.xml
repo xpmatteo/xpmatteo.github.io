@@ -7,6 +7,13 @@
     <language>it</language>
     <atom:link href="https://matteo.vaccari.name/ai-factory-radar.xml" rel="self" type="application/rss+xml"/>
     <item>
+      <title>How we taught AI fluency in the second half of 2026</title>
+      <link>https://www.zocdoc.com/techblog/teach-the-factory-ai-fluency/</link>
+      <guid isPermaLink="true">https://www.zocdoc.com/techblog/teach-the-factory-ai-fluency/</guid>
+      <pubDate>Tue, 15 Dec 2026 06:58:12 GMT</pubDate>
+      <description>&lt;p&gt;&lt;strong&gt;Eugene Yao, Zocdoc — 10 dicembre 2026.&lt;/strong&gt;&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa hanno costruito.&lt;/strong&gt; Zocdoc ha dedicato due settimane di lavoro reale al miglioramento degli harness degli agenti, accettando esplicitamente un rallentamento delle funzionalità. Ogni team aveva un AI Champion.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Cosa c'è di nuovo e notevole.&lt;/strong&gt;&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Una inbox inoltra al telefono dell'ingegnere le decisioni che bloccano agenti su VM remote; la risposta riattiva il lavoro. È diventata un plugin condiviso.&lt;/li&gt;&lt;li&gt;Un agente analizza PR già integrate per individuare debiti residui, come feature flag da rimuovere, documentazione obsoleta e allarmi mancanti: 25 follow-up da 22 PR in nove repository.&lt;/li&gt;&lt;li&gt;Una skill aumenta gradualmente l'esposizione di una funzionalità, controllando metriche di produzione ogni due minuti. Al primo utilizzo reale ha effettuato autonomamente un rollback.&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;Dopo lo sprint, Zocdoc dichiara circa il 60% in più di PR integrate e ticket completati per engineer, con una quota di revert pari a circa un terzo rispetto allo stesso periodo dell'anno precedente.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Lezione tecnica.&lt;/strong&gt; Trattare ogni intervento umano ripetitivo come un possibile difetto dell'harness. Riservare tempo esplicito per correggerlo e produrre evidenze verificabili, anziché correggere soltanto l'output dell'agente. Vale la lettura per gli esempi di automazione oltre la generazione del codice.&lt;/p&gt;&lt;p&gt;&lt;strong&gt;Limiti delle evidenze.&lt;/strong&gt; Fonte originale consultata; confronto osservazionale, metriche autodichiarate, nessuna misura completa dei costi o dell'autonomia end-to-end.&lt;/p&gt;</description>
+    </item>
+    <item>
       <title>What Twelve Nights of a Small Software Factory Taught Me</title>
       <link>https://scottrfrancis.wordpress.com/2026/12/13/what-twelve-nights-of-a-small-software-factory-taught-me/</link>
       <guid isPermaLink="true">https://scottrfrancis.wordpress.com/2026/12/13/what-twelve-nights-of-a-small-software-factory-taught-me/</guid>
