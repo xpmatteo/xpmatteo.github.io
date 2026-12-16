@@ -1,0 +1,30 @@
+import { MomentumAdvancePhase } from "../phases/MomentumAdvancePhase.js";
+import { Command } from "./commands.js";
+
+export class FirstDefenderRetreatCommand extends Command {
+    constructor(toHex, fromHex, attackerHex) {
+        super();
+        this.toHex = toHex;
+        this.fromHex = fromHex;
+        this.attackerHex = attackerHex;
+    }
+
+    play(game) {
+        // toHex is fromHex when the defender ignores a flag but may not battle back (First Strike)
+        if (this.toHex !== this.fromHex) {
+            game.moveUnit(this.toHex, this.fromHex);
+            game.addMovementTrail(this.toHex, this.fromHex);
+        }
+        game.shiftPhase();
+        game.unshiftPhase(new MomentumAdvancePhase(this.fromHex, this.attackerHex));
+        return [];
+    }
+
+    toString() {
+        return `Retreat ${this.fromHex} to ${this.toHex}`;
+    }
+
+    isDeterministic() {
+        return true;
+    }
+}

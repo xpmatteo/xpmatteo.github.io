@@ -1,0 +1,199 @@
+import { hex_to_pixel, hexOf, Point } from "../lib/hexlib.js";
+import { Game } from "../model/game.js";
+import { animationsEndAt, drawDecoration, isDrawnUnderUnits } from "./decorations.js";
+import { GraphicalContext } from "./graphical_context.js";
+import { renderCards } from "./cards_view.js";
+import { layout } from "./map.js";
+import { pieceImageUrl } from "./piece_images.js";
+import { orderedPiecesLine } from "./messages.js";
+
+export function drawUnit(graphics, pixelCoordinate, unit, unitStrength, isSelected, isOrdered) {
+    function displayStrength() {
+        if (unitStrength <= 0) return 'X';
+        return unitStrength.toString();
+    }
+
+    if (isOrdered) {
+        graphics.drawEllipse(pixelCoordinate.add(new Point(0, 25)), 65, 30, '#777777');
+    }
+
+    const size = graphics.drawImageCentered(pieceImageUrl(unit), pixelCoordinate);
+
+    let shift = 2;
+    const pixelStrength = pixelCoordinate.add(new Point(size.x/2 - 30, size.y / 2 - 10));
+    const pixelStrengthShadow = pixelStrength.add(new Point(-shift, shift));
+    graphics.writeText(displayStrength(), pixelStrengthShadow, "20pt Arial", "white");
+    graphics.writeText(displayStrength(), pixelStrength, "16pt Arial", "black");
+
+    const pixelAcronym = pixelCoordinate.add(new Point(- size.x / 2 + 6, - size.y / 2 + 32));
+    graphics.writeText(unit.acronym, pixelAcronym, "14pt Arial", "black");
+
+    if (isSelected) {
+        let pixelTopLeft = pixelCoordinate.add(new Point(-size.x / 2, -size.y / 2));
+        graphics.drawRect(pixelTopLeft, size.x, size.y, 5, 'red');
+    }
+}
+
+/**
+ * A leader alone in a hex is drawn in the middle of it; an attached leader overlaps the lower
+ * left corner of his unit, as in the Vassal module, clear of the strength number on the right.
+ */
+export function drawLeader(graphics, pixelCoordinate, leader, isAttached, isSelected, isOrdered) {
+    const center = isAttached ? pixelCoordinate.add(new Point(-30, 30)) : pixelCoordinate;
+    const size = graphics.drawImageCentered(pieceImageUrl(leader), center);
+    const topLeft = center.add(new Point(-size.x / 2, -size.y / 2));
+    if (isSelected) {
+        graphics.drawRect(topLeft, size.x, size.y, 4, 'red');
+    } else if (isOrdered) {
+        graphics.drawRect(topLeft, size.x, size.y, 4, '#777777');
+    }
+}
+
+function drawMovementTrails(graphics, layout, game) {
+    game.movementTrails.forEach(trail => {
+        drawMovementTrail(graphics, layout, trail.from, trail.to);
+    });
+}
+
+function drawMovementTrail(graphics, layout, hexFrom, hexTo) {
+    const TRAIL_COLOR = 'darkgray';
+    let pixelFrom = hex_to_pixel(layout, hexFrom);
+    let pixelTo = hex_to_pixel(layout, hexTo);
+
+    graphics.drawCircle(pixelFrom, 10, TRAIL_COLOR);
+
+    // draw thick gray line from hexFrom to hexTo
+    graphics.drawLine(pixelFrom, pixelTo, 10, TRAIL_COLOR);
+}
+
+function enableButtons(game) {
+    let endPhaseButton = document.getElementById("end-phase");
+    endPhaseButton["disabled"] = !game.canEndPhase();
+    // the button names the action it undoes
+    const undoButton = document.getElementById("undo");
+    undoButton["disabled"] = !game.undoLabel;
+    undoButton.textContent = game.undoLabel || "Undo";
+}
+
+/**
+ * @param {Game} game
+ */
+function updateInfoMessage(game) {
+    let info = document.getElementById("info");
+    info.innerHTML = game.describeCurrentPhase();
+    const ordered = document.getElementById("ordered");
+    ordered.textContent = orderedPiecesLine(game) || "\u00a0";
+    ordered.title = ordered.textContent;
+}
+
+function drawCoordinates(graphics, hex) {
+    let pixelCoordinate = hex_to_pixel(layout, hex).add(new Point(-12, -50));
+    const text = `${hex.q}, ${hex.r}`;
+    graphics.writeText(text, pixelCoordinate);
+}
+
+
+const GRAVEYARD_LABELS = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+const GRAVEYARD_ADJUSTMENTS = [-7, -12, -18, -18, -12, -18];
+function drawGraveyardHex(graphics, game, index, hex, unit) {
+    const pixel = hex_to_pixel(layout, hex);
+    graphics.drawCircle(pixel, layout.size.x * 0.7, 'darkgray');
+    const adjustment = GRAVEYARD_ADJUSTMENTS[index];
+    graphics.writeText(GRAVEYARD_LABELS[index],
+        pixel.add(new Point(adjustment, 10)), "30pt Times", "white");
+    if (unit && unit.isLeader) {
+        drawLeader(graphics, pixel, unit, false, false, false);
+    } else if (unit) {
+        drawUnit(graphics, pixel, unit, 0, false);
+    }
+}
+
+function drawGraveyardHexSouth(graphics, game, index, unit) {
+    const hex = hexOf(-4 + index, 9)
+    drawGraveyardHex(graphics, game, index, hex, unit);
+}
+
+function drawGraveyardHexNorth(graphics, game, index, unit) {
+    const hex = hexOf(12 - index, -1)
+    drawGraveyardHex(graphics, game, index, hex, unit);
+}
+
+function drawGraveyard(graphics, game) {
+    const graveyardSize = game.pointsToWin;
+    // killed leaders are victory banners too
+    const deadNorth = game.deadUnitsNorth.concat(game.deadLeadersNorth);
+    const deadSouth = game.deadUnitsSouth.concat(game.deadLeadersSouth);
+    for (let i = 0; i < graveyardSize; i++) {
+        drawGraveyardHexSouth(graphics, game, i, deadNorth[i]);
+        drawGraveyardHexNorth(graphics, game, i, deadSouth[i]);
+    }
+}
+
+function drawDecorationsOnTopOfUnits(graphics, game, now) {
+    game.decorations.forEach(decoration => {
+        if (!isDrawnUnderUnits(decoration))
+            drawDecoration(graphics, game, decoration, now);
+    });
+}
+
+function drawDecorationsUnderUnits(graphics, game, now) {
+    game.decorations.forEach(decoration => {
+        if (isDrawnUnderUnits(decoration))
+            drawDecoration(graphics, game, decoration, now);
+    });
+}
+
+/** true while a redraw is already asked for the next frame, so that there is one animation loop */
+let animationFrameRequested = false;
+
+/**
+ * While an attack is being animated, draw the page again at the next frame
+ * @param {GraphicalContext} graphics
+ * @param {InteractiveGame} game
+ * @param {number} now
+ */
+function keepAnimating(graphics, game, now) {
+    if (animationFrameRequested || now >= animationsEndAt(game.decorations)) return;
+    animationFrameRequested = true;
+    requestAnimationFrame(() => {
+        animationFrameRequested = false;
+        redraw(graphics, game);
+    });
+}
+
+/**
+ * @param {GraphicalContext} graphics
+ * @param {InteractiveGame} game
+ */
+export function redraw(graphics, game) {
+    const now = performance.now();
+    graphics.drawImage('images/cca_map_hq.jpg', new Point(0, 0));
+
+    drawMovementTrails(graphics, layout, game);
+
+    game.hilightedHexes.forEach(hex => {
+        let pixelCoordinate = hex_to_pixel(layout, hex);
+        graphics.hilightHex(layout.size, pixelCoordinate);
+    });
+    game.foreachHex(hex => drawCoordinates(graphics, hex));
+
+    drawDecorationsUnderUnits(graphics, game, now);
+
+    game.foreachUnit((unit, hex) => {
+        let pixelCoordinate = hex_to_pixel(layout, hex);
+        drawUnit(graphics, pixelCoordinate, unit,
+            game.unitStrength(unit), unit === game.selectedUnit(), game.isOrdered(unit));
+    });
+    game.foreachLeader((leader, hex) => {
+        drawLeader(graphics, hex_to_pixel(layout, hex), leader, game.unitAt(hex) !== undefined,
+            leader === game.selectedLeader(), game.isLeaderOrdered(leader));
+    });
+
+    drawGraveyard(graphics, game);
+    drawDecorationsOnTopOfUnits(graphics, game, now);
+    updateInfoMessage(game.toGame());
+    renderCards(game, document.getElementById("hand"), document.getElementById("current-card"));
+    enableButtons(game);
+    keepAnimating(graphics, game, now);
+}
+

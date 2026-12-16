@@ -1,0 +1,33 @@
+import { Hex } from "../../lib/hexlib.js";
+import { FirstDefenderRetreatCommand } from "../commands/FirstDefenderRetreatCommand.js";
+import { makeIgnoreFlagAndBattleBackCommand } from "../commands/ignore_flag_and_battle_back_command.js";
+import { Side } from "../side.js";
+import { Phase } from "./Phase.js";
+
+
+export class FirstDefenderRetreatPhase extends Phase {
+    /**
+     * @param {Hex} attackingHex if battle back is possible, otherwise null
+     * @param {Side} retreatingSide
+     * @param {Hex} defendingHex
+     * @param {Hex[]} retreatHexes
+     * @param {boolean} battleBackAllowed false after a First Strike
+     */
+    constructor(attackingHex, retreatingSide, defendingHex, retreatHexes, battleBackAllowed = true) {
+        super("retreat");
+        this.attackingHex = attackingHex;
+        this.battleBackAllowed = battleBackAllowed;
+        this.temporarySide = retreatingSide;
+        this.fromHex = defendingHex;
+        this.retreatHexes = retreatHexes;
+    }
+
+    validCommands(game) {
+        return this.retreatHexes.map(toHex => {
+            if (toHex === this.fromHex && this.attackingHex && this.battleBackAllowed) {
+                return makeIgnoreFlagAndBattleBackCommand(this.fromHex, this.attackingHex);
+            }
+            return new FirstDefenderRetreatCommand(toHex, this.fromHex, this.attackingHex);
+        });
+    }
+}

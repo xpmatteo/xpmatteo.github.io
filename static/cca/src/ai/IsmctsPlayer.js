@@ -1,0 +1,228 @@
+import { GreedyPlayer } from "./greedy_player.js";
+import { IsmctsNode } from "./IsmctsNode.js";
+import { makePlans, offersMoves, PlanCommand } from "./movement_plans.js";
+import { scoreMcts } from "./score.js";
+
+/**
+ * Single-observer Information Set MCTS player.
+ *
+ * Each iteration:
+ *  1. determinize: copy the real game, re-dealing the cards this player cannot see;
+ *  2. select/expand: walk down the tree playing commands on that copy (one copy per
+ *     iteration, no cloning per step), expanding one untried command;
+ *  3. evaluate: optionally roll out a few commands, then score the position;
+ *  4. back-propagate the reward along the path.
+ */
+export class IsmctsPlayer {
+    static DEFAULTS = {
+        iterations: 3000,
+        /** iterations for phases that do not require deep thought, e.g. retreats */
+        shallowIterations: 500,
+        explorationFactor: 0.7,
+        /** "none", "random" or "greedy"; random measured best against the greedy player */
+        rollout: "random",
+        /** number of commands played in the rollout */
+        rolloutLength: 20,
+        /** material score that maps to a reward of tanh(1) ~ 0.76 */
+        evaluationScale: 300,
+        /** a follow-up command is returned in the same decision only if visited this often */
+        minChainVisits: 50,
+        /** in movement phases, choose among whole-group plans instead of single moves */
+        usePlans: true,
+        /** progressive widening: a node visited n times offers ceil(C * (n+1)^alpha) plans */
+        wideningC: 1,
+        wideningAlpha: 0.5,
+        maxPlans: 64,
+        /** probability that a plan > 0 deviates from the heuristic for each unit;
+         *  0.6 won 62/100 against greedy on twoOnTwoMelee, against 44/100 without plans */
+        planDeviation: 0.6,
+        /** if set, a search also stops after this many milliseconds */
+        timeLimitMs: undefined,
+        /** decideMoveAsync yields to the event loop after searching this long */
+        sliceMs: 30,
+        logfunction: () => {},
+        note: "",
+    };
+
+    constructor(args = {}) {
+        this.args = Object.assign({}, IsmctsPlayer.DEFAULTS, args);
+        this.greedy = new GreedyPlayer();
+        this.plans = makePlans(this.args.maxPlans, this.args.planDeviation);
+    }
+
+    /**
+     * The commands the search chooses from at a node: plans instead of single moves in
+     * movement phases, as many as progressive widening allows
+     * @param {Game} game
+     * @param {IsmctsNode} node
+     * @returns {Command[]}
+     */
+    candidateCommands(game, node) {
+        const commands = game.validCommands();
+        if (!this.args.usePlans || !offersMoves(game, commands)) {
+            return commands;
+        }
+        const allowed = Math.ceil(this.args.wideningC * Math.pow(node.visits + 1, this.args.wideningAlpha));
+        return this.plans.slice(0, Math.min(this.args.maxPlans, allowed));
+    }
+
+    /**
+     * @param {Game|InteractiveGame} interactiveGame
+     * @returns {Command[]}
+     */
+    decideMove(interactiveGame) {
+        const game = interactiveGame.toGame();
+        const validCommands = game.validCommands();
+        if (validCommands.length === 1) {
+            return [validCommands[0]];
+        }
+        const startTime = Date.now();
+        const root = this.search(game, this.#iterationsFor(game));
+        return this.#finishDecision(root, game, startTime);
+    }
+
+    /**
+     * Same as decideMove, but searches in slices of sliceMs and yields to the event loop
+     * between them, so that a browser page stays responsive while the AI thinks.
+     * @param {Game|InteractiveGame} interactiveGame
+     * @returns {Promise<Command[]>}
+     */
+    async decideMoveAsync(interactiveGame) {
+        const game = interactiveGame.toGame();
+        const validCommands = game.validCommands();
+        if (validCommands.length === 1) {
+            return [validCommands[0]];
+        }
+        const startTime = Date.now();
+        const deadline = this.#deadline(startTime);
+        const iterations = this.#iterationsFor(game);
+        const observer = game.currentSide;
+        const root = new IsmctsNode();
+        let done = 0;
+        while (done < iterations && Date.now() < deadline) {
+            const sliceEnd = Math.min(deadline, Date.now() + this.args.sliceMs);
+            while (done < iterations && Date.now() < sliceEnd) {
+                this.iterate(game.determinize(observer), root, observer);
+                done++;
+            }
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
+        return this.#finishDecision(root, game, startTime);
+    }
+
+    /**
+     * @param {Game} game
+     * @param {number} iterations
+     * @returns {IsmctsNode}
+     */
+    search(game, iterations = this.args.iterations) {
+        const observer = game.currentSide;
+        const root = new IsmctsNode();
+        const deadline = this.#deadline(Date.now());
+        for (let i = 0; i < iterations; i++) {
+            this.iterate(game.determinize(observer), root, observer);
+            // checking the clock is cheap compared to an iteration, but do it every few anyway
+            if (i % 16 === 15 && Date.now() >= deadline) break;
+        }
+        return root;
+    }
+
+    #iterationsFor(game) {
+        return game.currentPhase.requiresDeepThought() ? this.args.iterations : this.args.shallowIterations;
+    }
+
+    #deadline(startTime) {
+        return this.args.timeLimitMs === undefined ? Infinity : startTime + this.args.timeLimitMs;
+    }
+
+    #finishDecision(root, game, startTime) {
+        const commands = this.bestCommands(root, game);
+        this.args.logfunction(root.toString(1));
+        this.args.logfunction(`Best commands: ${commands.join(", ")}; iterations ${root.visits}; ` +
+            `time ${(Date.now() - startTime) / 1000}s; tree size ${root.size()}`);
+        return commands;
+    }
+
+    /**
+     * @param {Game} game a determinization, which will be modified
+     * @param {IsmctsNode} root
+     * @param {Side} observer
+     */
+    iterate(game, root, observer) {
+        let node = root;
+        while (!game.isTerminal()) {
+            const side = game.currentSide;
+            const [child, command, isNew] = node.select(side, this.candidateCommands(game, node), this.args.explorationFactor);
+            game.executeCommand(command);
+            node = child;
+            if (isNew) break;
+        }
+        this.rollout(game);
+        node.backPropagate(this.evaluate(game, observer), observer);
+    }
+
+    /** @param {Game} game */
+    rollout(game) {
+        if (this.args.rollout === "none") return;
+        for (let i = 0; i < this.args.rolloutLength && !game.isTerminal(); i++) {
+            let command;
+            if (this.args.rollout === "greedy") {
+                command = this.greedy.decideMove(game)[0];
+            } else {
+                const commands = game.validCommands();
+                command = commands[Math.floor(Math.random() * commands.length)];
+            }
+            game.executeCommand(command);
+        }
+    }
+
+    /**
+     * @param {Game} game
+     * @param {Side} side
+     * @returns {number} the reward for side, in [-1, 1]
+     */
+    evaluate(game, side) {
+        if (game.isTerminal()) {
+            return game.gameStatus.side === side ? 1 : -1;
+        }
+        return Math.tanh(scoreMcts(game, side) / this.args.evaluationScale);
+    }
+
+    /**
+     * The sequence of commands to play in the real game: the most visited line, stopping
+     * after a command whose outcome is random, before the side to move changes, and when
+     * the line is no longer well explored.
+     * @param {IsmctsNode} root
+     * @param {Game} realGame
+     * @returns {Command[]}
+     */
+    bestCommands(root, realGame) {
+        const side = realGame.currentSide;
+        const game = realGame.clone();
+        const result = [];
+        let node = root;
+        while (true) {
+            const commands = this.args.usePlans && offersMoves(game) ? this.plans : game.validCommands();
+            const best = node.mostVisitedChild(side, commands);
+            if (best === undefined) break;
+            const [child, chosen] = best;
+            if (result.length > 0 && child.visits < this.args.minChainVisits) break;
+            const command = chosen instanceof PlanCommand ? chosen.toMacroCommand(game) : chosen;
+            result.push(command);
+            if (!command.isDeterministic()) break;
+            game.executeCommand(command);
+            if (game.isTerminal() || game.currentSide !== side) break;
+            node = child;
+        }
+        if (result.length === 0) {
+            throw new Error("The search produced no command");
+        }
+        return result;
+    }
+
+    toString() {
+        const a = this.args;
+        const plans = a.usePlans ? `plans=${a.wideningC}*n^${a.wideningAlpha} dev=${a.planDeviation}` : "no plans";
+        return `IsmctsPlayer(${a.iterations}, c=${a.explorationFactor}, rollout=${a.rollout}/${a.rolloutLength}, ${plans}${a.note ? ", " + a.note : ""})`;
+    }
+}

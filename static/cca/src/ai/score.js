@@ -1,0 +1,144 @@
+const SCORE_FOR_SUPPORTED_UNIT = 1;
+const SCORE_FOR_EACH_DIE = 1;
+const SCORE_FOR_POINT_OF_DAMAGE = 10;
+
+
+export function scoreForDamageToUnit(game, unit, scoreforpointofdamage = SCORE_FOR_POINT_OF_DAMAGE) {
+    const damage = unit.initialStrength - game.unitStrength(unit);
+    return damage * scoreforpointofdamage;
+}
+
+/** Units and leaders in the graveyard: each was a victory banner for the opponent */
+export function scoreForUnitsInGraveyard(game, side, scoreForUnitInGraveyard) {
+    return game.graveyard.bannersLostBy(side) * scoreForUnitInGraveyard;
+}
+
+const SCORE_FOR_ATTACHED_LEADER = 20;
+const SCORE_FOR_LONE_LEADER = 5;
+
+/**
+ * The benefits of the leaders still on the battlefield: an attached leader adds hits in close
+ * combat, bolsters morale and allows bonus close combat; a lone leader supports adjacent units.
+ * (Losing a leader costs a victory banner, which scoreForUnitsInGraveyard counts.)
+ * @param {Game} game
+ * @param {Side} side
+ * @returns {number}
+ */
+export function scoreForLeaders(game, side) {
+    let score = 0;
+    game.foreachLeader((leader, hex) => {
+        if (leader.side === side) {
+            score += game.unitAt(hex) ? SCORE_FOR_ATTACHED_LEADER : SCORE_FOR_LONE_LEADER;
+        }
+    });
+    return score;
+}
+
+export function scoreForCloseCombatDice(game, unit, hex) {
+    let score = 0;
+    unit.validCloseCombatTargets(hex, game).forEach(to => {
+        score += unit.diceCount * SCORE_FOR_EACH_DIE;
+    });
+    return score;
+}
+
+export function scoreForRangedCombatDice(game, unit, hex) {
+    let score = 0;
+    unit.validRangedCombatTargets(hex, game).forEach(to => {
+        score += (game.unitHasMoved(hex) ? 1 : 2) * SCORE_FOR_EACH_DIE;
+    });
+    return score;
+}
+
+export function scoreForUnitsWithSupport(game, hex) {
+    let score = 0;
+    if (game.isSupported(hex)) {
+        score += SCORE_FOR_SUPPORTED_UNIT;
+    }
+    return score;
+}
+
+// Optimization: precompute the values for the backoff function
+function backoffValues(number) {
+    let values = [0];
+    for (let i = 0; i < number; i++) {
+        values.push(Math.pow(DISTANCE_VALUE_BACKOFF, i));
+    }
+    return values;
+}
+const DISTANCE_VALUE_BACKOFF = 0.2;
+const SCORE_REDUCTION_FACTORS_BY_DISTANCE = backoffValues(17);
+const ATTACK_PROXIMITY_SCORE_BY_ENEMY_STRENGTH = [undefined, 1000, 750, 500, 250];
+
+/**
+ * @param {Game} game
+ * @param {Unit} ourUnit
+ * @param {Hex} hexToBeScored
+ * @returns {number}
+ */
+export function attackProximityScoreForHex(game, ourUnit, hexToBeScored) {
+    const opponentSide = ourUnit? game.opposingSide(ourUnit.side) : game.opposingSide(game.currentSide);
+    const ourUnitStrength = ourUnit? game.unitStrength(ourUnit) : 4;
+    const ourUnitDiceCount = ourUnit? ourUnit.diceCount : 3;
+    let result = 0;
+    game.foreachUnitOfSide(opponentSide, (unit, unitHex) => {
+        const distance = hexToBeScored.distance(unitHex);
+        result +=
+            ATTACK_PROXIMITY_SCORE_BY_ENEMY_STRENGTH[unit.initialStrength] *
+            ourUnitDiceCount *
+            SCORE_REDUCTION_FACTORS_BY_DISTANCE[distance];
+    });
+    // Make 1-strength units retreat
+    if (ourUnitStrength === 1) {
+        result *= -100;
+    }
+    return result;
+}
+
+
+/**
+ * @param {Game} game
+ * @param {Side} side
+ * @returns {number}
+ */
+export function scoreGreedy(game, side) {
+    let score = 0;
+    game.foreachUnit((unit, hex) => {
+        if (unit.side === side) {
+            score += scoreForUnitsWithSupport(game, hex);
+            score += scoreForCloseCombatDice(game, unit, hex);
+            score += scoreForRangedCombatDice(game, unit, hex);
+            score += attackProximityScoreForHex(game, unit, hex);
+        } else {
+            score += scoreForDamageToUnit(game, unit);
+        }
+    });
+    return score;
+}
+
+/**
+ * @param {Game} game
+ * @param {Side} ourSide
+ * @returns {number}
+ */
+export function scoreMcts(game, ourSide= game.currentSide) {
+    const scoreforpointofdamage = 10;
+    const scoreForUnitInGraveyard = 200;
+    let score = 0;
+    game.foreachUnit((unit, hex) => {
+        if (unit.side === ourSide) {
+            score -= scoreForDamageToUnit(game, unit, scoreforpointofdamage);
+        } else {
+            score += scoreForDamageToUnit(game, unit, scoreforpointofdamage);
+        }
+    });
+    const theirSide = game.opposingSide(ourSide);
+    score -= scoreForUnitsInGraveyard(game, ourSide, scoreForUnitInGraveyard);
+    score += scoreForUnitsInGraveyard(game, theirSide, scoreForUnitInGraveyard);
+    score += scoreForLeaders(game, ourSide);
+    score -= scoreForLeaders(game, theirSide);
+    if (game.isTerminal()) {
+        score *= 0.5;
+    }
+    return score;
+}
