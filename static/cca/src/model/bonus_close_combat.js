@@ -4,18 +4,19 @@
     A bonus close combat is optional; after a successful bonus close combat the unit
     may momentum advance again, but may not battle a third time.
 */
+import { WarriorInfantry } from "./units.js";
 
 /**
  * The single place that decides which units may make a bonus close combat after a
- * momentum advance.  Per the rules: mounted units (cavalry, chariots, and also camels
- * and elephants, which we do not have yet), warriors (not yet implemented), and
+ * momentum advance.  Per the rules: mounted units (cavalry, chariots, elephants, and also
+ * camels, which we do not have yet), warriors, with or without a leader, and
  * non-war-machine foot units with an attached leader (war machines are not implemented yet).
  * @param {Unit} unit
  * @param {Game} game
  * @returns {boolean}
  */
 export function isEligibleForBonusCloseCombat(unit, game) {
-    if (unit.isMountedUnit()) {
+    if (unit.isMountedUnit() || unit instanceof WarriorInfantry) {
         return true;
     }
     const hex = game.hexOfUnit(unit);

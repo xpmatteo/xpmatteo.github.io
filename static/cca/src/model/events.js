@@ -15,8 +15,11 @@ export class DamageEvent extends GameEvent {
      * @param {number} damage
      * @param {DiceResult[]} diceResults
      * @param {Hex} [attackerHex] where the attacking unit strikes from, for the arrow on the map
+     * @param {number[]} [rerollRounds] the re-rolls of an elephant's swords, at the end of
+     *   diceResults: how many dice each round rolled, e.g. [2, 1] for 2 swords re-rolled, of
+     *   which 1 rolled a sword again and was re-rolled once more
      */
-    constructor(attackingUnit, defendingUnit, hex, damage, diceResults, attackerHex = undefined) {
+    constructor(attackingUnit, defendingUnit, hex, damage, diceResults, attackerHex = undefined, rerollRounds = []) {
         super();
         this.attackingUnit = attackingUnit;
         this.defendingUnit = defendingUnit;
@@ -24,6 +27,7 @@ export class DamageEvent extends GameEvent {
         this.damage = damage;
         this.diceResults = diceResults.slice();
         this.attackerHex = attackerHex;
+        this.rerollRounds = rerollRounds.slice();
     }
 
     toString() {
@@ -36,8 +40,83 @@ export class DamageEvent extends GameEvent {
      */
     describe(verb) {
         const result = this.damage === 0 ? "no damage" : `${this.damage} damage`;
-        return `${this.attackingUnit} ${verb} ${this.defendingUnit} at ${this.hex}: ` +
-            `rolls ${this.diceResults.join(", ")}; ${result}`;
+        const rerolled = this.rerollRounds.reduce((sum, n) => sum + n, 0);
+        let start = this.diceResults.length - rerolled;
+        const parts = [`rolls ${this.diceResults.slice(0, start).join(", ")}`];
+        for (const n of this.rerollRounds) {
+            parts.push(`re-rolls ${n} ${n === 1 ? "sword" : "swords"}: ` +
+                this.diceResults.slice(start, start + n).join(", "));
+            start += n;
+        }
+        parts.push(result);
+        return `${this.attackingUnit} ${verb} ${this.defendingUnit} at ${this.hex}: ${parts.join("; ")}`;
+    }
+}
+
+/** An elephant that must retreat rolls 2 dice for a unit or a lone leader next to it */
+export class RampageEvent extends GameEvent {
+    /**
+     * @param {Unit} elephant
+     * @param {Hex} elephantHex
+     * @param {Unit|Leader} target
+     * @param {Hex} hex the target's hex
+     * @param {DiceResult[]} diceResults
+     * @param {number} damage the blocks the unit loses (0 for a leader)
+     */
+    constructor(elephant, elephantHex, target, hex, diceResults, damage) {
+        super();
+        this.elephant = elephant;
+        this.elephantHex = elephantHex;
+        this.target = target;
+        this.hex = hex;
+        this.diceResults = diceResults.slice();
+        this.damage = damage;
+    }
+
+    toString() {
+        const result = this.target.isLeader ? "" : this.damage === 0 ? "; no damage" : `; ${this.damage} damage`;
+        return `${this.elephant} at ${this.elephantHex} rampages over ${this.target} at ${this.hex}: ` +
+            `rolls ${this.diceResults.join(", ")}${result}`;
+    }
+}
+
+/** A unit in the way of an elephant's retreat loses a block for each hex the elephant could not retreat */
+export class BlockedRetreatEvent extends GameEvent {
+    /**
+     * @param {Unit} unit the blocking unit
+     * @param {Hex} hex its hex
+     * @param {Unit} elephant
+     * @param {number} damage
+     */
+    constructor(unit, hex, elephant, damage) {
+        super();
+        this.unit = unit;
+        this.hex = hex;
+        this.elephant = elephant;
+        this.damage = damage;
+    }
+
+    toString() {
+        return `${this.unit} at ${this.hex} blocks the retreat of ${this.elephant}: ${this.damage} damage`;
+    }
+}
+
+/** A unit that cannot retreat loses a block for each hex it could not retreat */
+export class RetreatLossEvent extends GameEvent {
+    /**
+     * @param {Unit} unit
+     * @param {Hex} hex
+     * @param {number} damage
+     */
+    constructor(unit, hex, damage) {
+        super();
+        this.unit = unit;
+        this.hex = hex;
+        this.damage = damage;
+    }
+
+    toString() {
+        return `${this.unit} at ${this.hex} cannot retreat: ${this.damage} damage`;
     }
 }
 

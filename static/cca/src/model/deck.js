@@ -64,20 +64,24 @@ export class Deck {
         return this.#discards.length;
     }
 
-    /** @returns {void} */
-    shuffle() {
-        this.#talon = randomShuffleArray(this.#talon.concat(this.#discards));
+    /**
+     * @param {(cards: Card[]) => Card[]} shuffle shuffles the array in place
+     * @returns {void}
+     */
+    shuffle(shuffle = randomShuffleArray) {
+        this.#talon = shuffle(this.#talon.concat(this.#discards));
         this.#discards = [];
     }
 
     /**
      * @param {number} number
+     * @param {(cards: Card[]) => Card[]} shuffle shuffles the discards in place if the talon runs out
      * @returns {Card[]}
      */
-    deal(number) {
+    deal(number, shuffle = randomShuffleArray) {
         if (this.#talon.length < number) {
             const remaining = this.#talon;
-            this.#talon = randomShuffleArray(this.#discards);
+            this.#talon = shuffle(this.#discards);
             this.#discards = [];
             this.#talon = remaining.concat(this.#talon);
         }

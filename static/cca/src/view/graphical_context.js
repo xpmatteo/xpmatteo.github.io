@@ -67,6 +67,14 @@ export class GraphicalContext {
         this.ctx.restore();
     }
 
+    /** Like writeText, but the text is centered horizontally on the point */
+    writeCenteredText(text, pixelCoordinate, font="12pt Arial", color='black') {
+        this.ctx.save();
+        this.ctx.textAlign = 'center';
+        this.writeText(text, pixelCoordinate, font, color);
+        this.ctx.restore();
+    }
+
     drawImage(url, pixelCoordinate) {
         let img = IMAGES[url];
         if (!img) {

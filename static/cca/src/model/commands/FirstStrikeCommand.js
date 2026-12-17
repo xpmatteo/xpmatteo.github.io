@@ -1,6 +1,7 @@
 import { Hex } from "../../lib/hexlib.js";
 import { FIRST_STRIKE_CARD } from "../cards.js";
 import { FirstStrikeEvent, FlagIgnoredEvent } from "../events.js";
+import { ElephantRetreatPhase, WhenElephantHolds } from "../phases/ElephantRetreatPhase.js";
 import { AttackerRetreatAfterFirstStrikePhase } from "../phases/FirstStrikePhase.js";
 import { AbstractCloseCombatCommand, Strike, StrikeOutcome } from "./abstract_close_combat_command.js";
 import { makeCloseCombatCommand } from "./close_combat_command.js";
@@ -40,6 +41,10 @@ class FirstStrikeCommand extends AbstractCloseCombatCommand {
         const firstStrike = this.strike(game, this.defenderHex, this.attackerHex, Strike.FIRST_STRIKE, {
             retreat: retreatHexes =>
                 new AttackerRetreatAfterFirstStrikePhase(this.attackerHex, this.defenderHex, retreatHexes),
+            elephantRetreat: distance => new ElephantRetreatPhase(this.attackerHex, attackingUnit.side, distance, {
+                opponentHex: this.defenderHex,
+                whenHolds: WhenElephantHolds.ATTACK,
+            }),
         });
         events.push(...firstStrike.events);
         if (firstStrike.outcome !== StrikeOutcome.HOLDS) {

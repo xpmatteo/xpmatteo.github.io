@@ -4,6 +4,18 @@ import { makePlans, offersMoves, PlanCommand } from "./movement_plans.js";
 import { scoreMcts } from "./score.js";
 
 /**
+ * @typedef {Object} SearchSummary
+ * @property {boolean} forced true if there was a single valid command, and no search
+ * @property {string[]} chosen
+ * @property {number} [iterations]
+ * @property {number} [millis]
+ * @property {number} [treeSize]
+ * @property {Object} [settings]
+ * @property {{command: string, side: string, visits: number, value: number, availability: number}[]} [children]
+ * @property {string} [tree] two levels of the tree, as text
+ */
+
+/**
  * Single-observer Information Set MCTS player.
  *
  * Each iteration:
@@ -44,6 +56,13 @@ export class IsmctsPlayer {
         note: "",
     };
 
+    /**
+     * What the last decision was based on: see summarizeSearch.  An evidence package for a
+     * move that looks wrong copies it.
+     * @type {SearchSummary|null}
+     */
+    lastSearch = null;
+
     constructor(args = {}) {
         this.args = Object.assign({}, IsmctsPlayer.DEFAULTS, args);
         this.greedy = new GreedyPlayer();
@@ -74,6 +93,7 @@ export class IsmctsPlayer {
         const game = interactiveGame.toGame();
         const validCommands = game.validCommands();
         if (validCommands.length === 1) {
+            this.lastSearch = { forced: true, chosen: [validCommands[0].toString()] };
             return [validCommands[0]];
         }
         const startTime = Date.now();
@@ -91,6 +111,7 @@ export class IsmctsPlayer {
         const game = interactiveGame.toGame();
         const validCommands = game.validCommands();
         if (validCommands.length === 1) {
+            this.lastSearch = { forced: true, chosen: [validCommands[0].toString()] };
             return [validCommands[0]];
         }
         const startTime = Date.now();
@@ -137,10 +158,47 @@ export class IsmctsPlayer {
 
     #finishDecision(root, game, startTime) {
         const commands = this.bestCommands(root, game);
+        const millis = Date.now() - startTime;
+        this.lastSearch = this.summarizeSearch(root, game, commands, millis);
         this.args.logfunction(root.toString(1));
         this.args.logfunction(`Best commands: ${commands.join(", ")}; iterations ${root.visits}; ` +
-            `time ${(Date.now() - startTime) / 1000}s; tree size ${root.size()}`);
+            `time ${millis / 1000}s; tree size ${root.size()}`);
         return commands;
+    }
+
+    /**
+     * The choices at the root of the search, most visited first, with the value the search gave
+     * each, from the point of view of the side that chose it: in [-1, 1], where 1 is a sure win.
+     * A movement plan is shown with the moves it makes in this position.
+     * @param {IsmctsNode} root
+     * @param {Game} game the position searched
+     * @param {Command[]} chosen
+     * @param {number} millis
+     * @returns {SearchSummary}
+     */
+    summarizeSearch(root, game, chosen, millis) {
+        const describe = command => command instanceof PlanCommand
+            ? `${command}: ${command.toMacroCommand(game).describe(game)}`
+            : command.toString();
+        const children = [...root.children.values()]
+            .sort((a, b) => b.visits - a.visits)
+            .map(child => ({
+                command: describe(child.command),
+                side: child.side.name,
+                visits: child.visits,
+                value: Number(child.value().toFixed(3)),
+                availability: child.availability,
+            }));
+        return {
+            forced: false,
+            chosen: chosen.map(c => c.toString()),
+            iterations: root.visits,
+            millis,
+            treeSize: root.size(),
+            settings: { ...this.args, logfunction: undefined },
+            children,
+            tree: root.toString(2, Math.max(5, Math.floor(root.visits / 100))),
+        };
     }
 
     /**

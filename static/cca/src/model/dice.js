@@ -1,3 +1,5 @@
+import { randomShuffleArray } from "../lib/random.js";
+
 
 export class DiceResult {
     constructor(name, value) {
@@ -44,11 +46,33 @@ export class Die {
     }
 }
 
+/**
+ * The randomness of a game: the dice it rolls and the shuffles of its deck.  With a seeded random
+ * source the same seed and the same actions give the same game, so a game can be replayed.
+ */
 export class Dice {
     #random;
 
+    /** @param {() => number} random a number in [0, 1) */
     constructor(random = Math.random) {
         this.#random = random;
+    }
+
+    /**
+     * @template T
+     * @param {T[]} array shuffled in place
+     * @returns {T[]} the same array
+     */
+    shuffle(array) {
+        return randomShuffleArray(array, this.#random);
+    }
+
+    /**
+     * The dice for a copy of the game the AI plays in its head: if it rolled these, the AI's
+     * thinking would change the rolls of the real game, and a replay would not repeat it.
+     */
+    forSimulation() {
+        return this.#random === Math.random ? this : new Dice();
     }
 
     /**
@@ -120,11 +144,20 @@ export class ScriptedDice {
     }
 
     /**
+     * @template T
+     * @param {T[]} array shuffled in place
+     * @returns {T[]} the same array
+     */
+    shuffle(array) {
+        return this.#fallback.shuffle ? this.#fallback.shuffle(array) : randomShuffleArray(array);
+    }
+
+    /**
      * The dice for a copy of the game the AI plays in its head: these must not use up the script
      * (and the AI must not know the scripted rolls), so they roll randomly.
      */
     forSimulation() {
-        return this.#fallback;
+        return this.#fallback.forSimulation ? this.#fallback.forSimulation() : this.#fallback;
     }
 
     /** @returns {number} the scripted results not rolled yet */

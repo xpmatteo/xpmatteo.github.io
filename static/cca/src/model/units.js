@@ -11,6 +11,12 @@ export class Unit {
     side;
     /** @type {number} */
     movement = 1;
+    /**
+     * Hexes the unit may add to its movement when the last one takes it adjacent to an enemy
+     * unit, to charge into close combat (warriors)
+     * @type {number}
+     */
+    chargeMovement = 0;
 
     /**
      * A unit is a unit type (the subclass) fielded by a side.  How it looks on screen is the
@@ -64,11 +70,22 @@ export class Unit {
 
     /**
      * @param {Game} game
+     * @returns {number} the hexes the unit may add to its movement allowance to charge
+     */
+    chargeAllowance(game) {
+        const card = this.#ruling(game);
+        return card ? card.chargeAllowance(this, game) : this.chargeMovement;
+    }
+
+    /**
+     * A unit that charged may battle: the charge adds to the distance it may move and battle
+     * @param {Game} game
      * @returns {number} the maximum number of hexes the unit may have moved this turn and still battle
      */
     battleMovementAllowance(game) {
         const card = this.#ruling(game);
-        return card ? card.battleMovementAllowance(this, game) : this.battleMovement;
+        const battleMovement = card ? card.battleMovementAllowance(this, game) : this.battleMovement;
+        return battleMovement + this.chargeAllowance(game);
     }
 
     /**
@@ -86,7 +103,14 @@ export class Unit {
         if (game.currentCard && game.currentCard.allowsLightFootMovementThroughFriendlies && this.isLightFootUnit) {
             return this.__validDestinationsPassingThroughFriendlies(fromHex, game, allowance);
         }
-        return this.__validDestinations(fromHex, game, allowance);
+        const destinations = this.__validDestinations(fromHex, game, allowance);
+        const charge = this.chargeAllowance(game);
+        if (charge === 0) {
+            return destinations;
+        }
+        const chargeDestinations = this.__validDestinations(fromHex, game, allowance + charge)
+            .filter(hex => !destinations.includes(hex) && this.hasAdjacentEnemies(hex, game));
+        return destinations.concat(chargeDestinations);
     }
 
     /*
@@ -260,6 +284,44 @@ export class Unit {
         ).length;
     }
 
+    /**
+     * The number of dice the unit rolls in close combat against the target, before any card
+     * adds its bonus dice
+     * @param {Unit|Leader} [target]
+     * @param {Game} [game]
+     * @returns {number}
+     */
+    closeCombatDiceAgainst(target, game) {
+        return this.diceCount;
+    }
+
+    /**
+     * @param {Game} game
+     * @returns {number} the flags rolled against the unit that it may ignore by itself, without
+     *   support or leaders
+     */
+    ignorableFlags(game) {
+        return 0;
+    }
+
+    /**
+     * An elephant rolls in close combat the dice of the unit it battles (rules, Elephant Combat)
+     * @returns {number}
+     */
+    get diceAgainstElephant() {
+        return this.diceCount;
+    }
+
+    /** @returns {boolean} true for elephants, that follow many special rules */
+    get isElephant() {
+        return false;
+    }
+
+    /** @returns {boolean} true for the units that elephants frighten: cavalry and chariots */
+    get isCavalryOrChariot() {
+        return this.isMountedUnit();
+    }
+
     /** @returns {boolean} false for the units that Rally cannot restore (elephants and chariots) */
     get canBeRallied() {
         return true;
@@ -305,7 +367,7 @@ export class HeavyCavalry extends Unit {
     }
 
     canEvade(attackingUnit) {
-        return attackingUnit.isFootUnit();
+        return attackingUnit.isFootUnit() || attackingUnit.isElephant;
     }
 }
 
@@ -361,12 +423,71 @@ export class HeavyChariot extends Unit {
         return false;
     }
 
+    get diceAgainstElephant() {
+        return 3;
+    }
+
     isFootUnit() {
         return false;
     }
 
     canEvade(attackingUnit) {
-        return attackingUnit.isFootUnit();
+        return attackingUnit.isFootUnit() || attackingUnit.isElephant;
+    }
+}
+
+/*
+    Elephants (rules, Elephant Combat and Elephant Retreat): heavy mounted units that roll in
+    close combat the dice of the unit they battle, re-roll the swords that hit, ignore sword
+    hits, frighten cavalry and chariots, rampage when they retreat, and get nothing from
+    leaders or support.  The combat commands read these properties.
+ */
+export class Elephant extends Unit {
+    acronym = "E";
+    weight = dice.RESULT_HEAVY;
+    /** a nominal value for the AI's heuristics: in combat an elephant rolls its target's dice */
+    diceCount = 4;
+    initialStrength = 2;
+    movement = 2;
+
+    toString() {
+        return `${this.side.name} elephant`;
+    }
+
+    get retreatHexes() {
+        return 1;
+    }
+
+    closeCombatDiceAgainst(target) {
+        return target ? target.diceAgainstElephant : this.diceCount;
+    }
+
+    get diceAgainstElephant() {
+        return 3;
+    }
+
+    get isElephant() {
+        return true;
+    }
+
+    get isCavalryOrChariot() {
+        return false;
+    }
+
+    get canBeRallied() {
+        return false;
+    }
+
+    get benefitsFromLeaders() {
+        return false;
+    }
+
+    isFootUnit() {
+        return false;
+    }
+
+    canEvade(attackingUnit) {
+        return false;
     }
 }
 
@@ -465,5 +586,56 @@ export class LightBowsInfantry extends Unit {
 
     isFootUnit() {
         return true;
+    }
+}
+
+/*
+    Warriors: medium foot for ordering and taking hits.  They move 1 hex and battle, or charge:
+    move 2 hexes to a hex adjacent to an enemy unit, and then close combat is compulsory (that
+    is how every battle works here: the battle phase ends only when no unit can battle).
+    At full strength they roll 1 more die in close combat and may ignore one flag; they lose
+    these bonuses with their first block, but only from the next combat: what counts is the
+    strength at the start of the combat (Game.strengthAtCombatStart).
+ */
+export class WarriorInfantry extends Unit {
+    acronym = "W";
+    weight = dice.RESULT_MEDIUM;
+    diceCount = 3;
+    initialStrength = 4;
+    movement = 1;
+    chargeMovement = 1;
+
+    get retreatHexes() {
+        return 2;
+    }
+
+    toString() {
+        return `${this.side.name} warrior infantry`;
+    }
+
+    isFootUnit() {
+        return true;
+    }
+
+    canEvade(attackingUnit) {
+        return false;
+    }
+
+    /** @param {Game} game */
+    #startedCombatAtFullStrength(game) {
+        return game.strengthAtCombatStart(this) === this.initialStrength;
+    }
+
+    closeCombatDiceAgainst(target, game) {
+        return this.diceCount + (this.#startedCombatAtFullStrength(game) ? 1 : 0);
+    }
+
+    /** An elephant battling a warrior rolls 3 dice (rules, Elephant Combat) */
+    get diceAgainstElephant() {
+        return 3;
+    }
+
+    ignorableFlags(game) {
+        return this.#startedCombatAtFullStrength(game) ? 1 : 0;
     }
 }

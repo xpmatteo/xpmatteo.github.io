@@ -6,6 +6,12 @@ import { Game } from "./model/game.js";
 import { controllerFor } from "./view/controllers/index.js";
 import { addDecoration, animationsEndAt } from "./view/decorations.js";
 
+/**
+ * One action in a game, as game_record.js replays it: a click of the human on a hex or a card,
+ * a command by anyone (by its key), or the human's undo.
+ * @typedef {{hex: string}|{card: string}|{command: string, who: string}|{undo: true}} GameAction
+ */
+
 /*
     Decorator for Game that adds interactive features.
 */
@@ -24,19 +30,44 @@ export class InteractiveGame {
      * @type {{label: string, game: Game}[]}
      */
     #undoStack = [];
+    /**
+     * Every action of either player, in order, in a form that can be replayed: see game_record.js
+     * @type {GameAction[]}
+     */
+    #actions = [];
+    /** @type {(action: GameAction) => void} */
+    #onAction;
 
     /**
      * @param {Game} game
      * @param {GameLog} log records the clicks and commands of this game
+     * @param {(action: GameAction) => void} onAction called after each action, e.g. to save the game
      */
-    constructor(game, log = new GameLog()) {
+    constructor(game, log = new GameLog(), onAction = () => {}) {
         this.#game = game;
         this.#log = log;
+        this.#onAction = onAction;
     }
 
     /** @returns {GameLog} */
     get log() {
         return this.#log;
+    }
+
+    /** @returns {GameAction[]} a copy of the actions so far, oldest first */
+    get actions() {
+        return this.#actions.slice();
+    }
+
+    /** @returns {number} how many actions so far */
+    get actionCount() {
+        return this.#actions.length;
+    }
+
+    /** @param {GameAction} action */
+    #recordAction(action) {
+        this.#actions.push(action);
+        this.#onAction(action);
     }
 
     /**
@@ -51,7 +82,7 @@ export class InteractiveGame {
      * @returns {GameEvent[]}
      */
     onClick(hex) {
-        return this.#onHumanClick({ hex: `${hex.q},${hex.r}` },
+        return this.#onHumanClick({ hex: `${hex.q},${hex.r}` }, { hex: `${hex.q},${hex.r}` },
             controller => controller.onClick(hex, this));
     }
 
@@ -60,7 +91,7 @@ export class InteractiveGame {
      * @returns {GameEvent[]}
      */
     onCardClick(card) {
-        return this.#onHumanClick({ card: card.name },
+        return this.#onHumanClick({ card: card.name }, { card: card.name },
             controller => controller.onCardClick ? controller.onCardClick(card, this) : undefined);
     }
 
@@ -73,10 +104,11 @@ export class InteractiveGame {
 
     /**
      * @param {{hex?: string, card?: string}} where what the human clicked, for the log
+     * @param {GameAction} action the click, for a replay
      * @param {(controller: Controller) => Command|undefined} click
      * @returns {GameEvent[]}
      */
-    #onHumanClick(where, click) {
+    #onHumanClick(where, action, click) {
         if (this.#game.isTerminal())
             return [];
         const before = snapshotBefore(this.#game);
@@ -93,6 +125,7 @@ export class InteractiveGame {
             command: command && command.toString(),
             events: events.map(e => e.toString()),
         }, this.#game, before);
+        this.#recordAction(action);
         return events;
     }
 
@@ -249,6 +282,7 @@ export class InteractiveGame {
             command: command.toString(),
             events: events.map(e => e.toString()),
         }, this.#game, before);
+        this.#recordAction({ command: command.key(), who });
         return events;
     }
 
@@ -266,6 +300,7 @@ export class InteractiveGame {
         this.#game = last.game;
         this.deselectUnit();
         this.#log.record({ kind: "command", who: "human", command: `Undo ${last.label}`, events: [] }, this.#game, before);
+        this.#recordAction({ undo: true });
     }
 
     #undoPoint() {

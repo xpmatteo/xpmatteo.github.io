@@ -15,6 +15,8 @@ export class Leader {
     /** a leader evades 1 to this many hexes */
     evadeHexes = 3;
     isLeader = true;
+    /** an elephant attacking a lone leader rolls 1 die */
+    diceAgainstElephant = 1;
 
     /** @param {Side} side */
     constructor(side) {

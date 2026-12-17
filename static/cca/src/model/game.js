@@ -8,7 +8,7 @@ import { SideSwitchedTo } from "./events.js";
 import GameStatus from "./game_status.js";
 import { Graveyard } from "./graveyard.js";
 import { Hand } from "./Hand.js";
-import { randomShuffleArray } from "../lib/random.js";
+import { randomShuffleArray, seededRandom } from "../lib/random.js";
 import { PlayCardPhase } from "./phases/play_card_phase.js";
 import { Unit } from "./units.js";
 
@@ -21,6 +21,18 @@ export default function makeGame(scenario, dice = scenario.dice ? new ScriptedDi
     let game = new Game(scenario, dice);
     game.initialize();
     return game;
+}
+
+/**
+ * A game whose dice and deck shuffles all come from the seed: replaying the same actions on a
+ * game made with the same seed gives the same game.  A rule scenario's scripted dice come first.
+ * @param {Scenario} scenario
+ * @param {number} seed
+ * @returns {Game}
+ */
+export function makeSeededGame(scenario, seed) {
+    const dice = new Dice(seededRandom(seed));
+    return makeGame(scenario, scenario.dice ? new ScriptedDice(scenario.dice, dice) : dice);
 }
 
 const DEFAULT_PHASES = [new PlayCardPhase()];
@@ -40,6 +52,12 @@ export class Game {
     spentLeaders = [];
     /** units that made a bonus close combat this turn: they may not battle a third time */
     bonusCloseCombatUnits = [];
+    /**
+     * The strengths of the units of the current (or last) combat when it was declared: a
+     * warrior's full-strength bonuses hold for the whole combat in which it loses its first block
+     * @type {Map<Unit, number>}
+     */
+    combatStartStrengths = new Map();
     /** @type {Hand} */
     handNorth;
     /** @type {Hand} */
@@ -74,9 +92,9 @@ export class Game {
             return;
         }
         this.deck = this.scenario.makeDeck ? this.scenario.makeDeck() : this.deck;
-        this.deck.shuffle();
-        this.handSouth = new Hand(this.deck.deal(this.scenario.commandSouth));
-        this.handNorth = new Hand(this.deck.deal(this.scenario.commandNorth));
+        this.deck.shuffle(this.#shuffle);
+        this.handSouth = new Hand(this.deck.deal(this.scenario.commandSouth, this.#shuffle));
+        this.handNorth = new Hand(this.deck.deal(this.scenario.commandNorth, this.#shuffle));
     }
 
     /**
@@ -94,7 +112,7 @@ export class Game {
             }
             rest.splice(index, 1);
         }
-        this.deck = new Deck(talon.concat(randomShuffleArray(rest)));
+        this.deck = new Deck(talon.concat(this.#shuffle(rest)));
         this.handNorth = new Hand(hands.north);
         this.handSouth = new Hand(hands.south);
     }
@@ -177,7 +195,7 @@ export class Game {
             this.lastCards.set(side, this.currentCard);
             // I Am Spartacus: the deck and the discards are reshuffled before drawing
             if (this.currentCard.reshufflesDeck) {
-                this.deck.shuffle();
+                this.deck.shuffle(this.#shuffle);
             }
         }
         // a defender who used First Strike draws its replacement before the active player
@@ -194,6 +212,7 @@ export class Game {
         this.orderedLeaders = [];
         this.spentLeaders = [];
         this.bonusCloseCombatUnits = [];
+        this.combatStartStrengths = new Map();
         this.currentCard = null;
         this.playedCard = null;
         this.turnCount++;
@@ -305,6 +324,7 @@ export class Game {
         game.orderedLeaders = this.orderedLeaders.slice();
         game.spentLeaders = this.spentLeaders.slice();
         game.bonusCloseCombatUnits = this.bonusCloseCombatUnits.slice();
+        game.combatStartStrengths = new Map(this.combatStartStrengths);
         game.currentCard = this.currentCard;
         game.playedCard = this.playedCard;
         game.lastCards = new Map(this.lastCards);
@@ -386,6 +406,13 @@ export class Game {
     }
 
     // ---- delegate to dice ----
+
+    /**
+     * The deck is shuffled with the dice, so that a seeded game deals the same cards again
+     * @param {Card[]} cards shuffled in place
+     * @returns {Card[]}
+     */
+    #shuffle = cards => this.dice.shuffle ? this.dice.shuffle(cards) : randomShuffleArray(cards);
 
     /**
      * @param {number} diceCount
@@ -586,6 +613,30 @@ export class Game {
         this.unitStrengths.set(unit, Math.min(unit.initialStrength, this.unitStrength(unit) + 1));
     }
 
+    /**
+     * A combat is declared: remember the strengths of the units in these hexes, which hold
+     * until the next combat is declared.  Every combat must call this before rolling dice.
+     * @param {...Hex} hexes the attacker's and the defender's
+     */
+    beginCombat(...hexes) {
+        this.combatStartStrengths = new Map();
+        for (const hex of hexes) {
+            const unit = this.unitAt(hex);
+            if (unit) {
+                this.combatStartStrengths.set(unit, this.unitStrength(unit));
+            }
+        }
+    }
+
+    /**
+     * @param {Unit} unit
+     * @returns {number} the strength of the unit when the current combat was declared; its
+     *   current strength if it is not in that combat
+     */
+    strengthAtCombatStart(unit) {
+        return this.combatStartStrengths.has(unit) ? this.combatStartStrengths.get(unit) : this.unitStrength(unit);
+    }
+
     isUnitDead(unit) {
         return this.unitStrength(unit) <= 0;
     }
@@ -625,7 +676,8 @@ export class Game {
     }
 
     /**
-     * Two adjacent friendly units bolster morale; a lone friendly leader counts as a unit
+     * Two adjacent friendly units bolster morale; a lone friendly leader counts as a unit.
+     * Elephants support other units, but are never supported.
      * @param {Hex} hex
      * @returns {boolean}
      */
@@ -633,6 +685,9 @@ export class Game {
         const unit = this.unitAt(hex);
         if (!unit) {
             throw new Error(`No unit at ${hex}`);
+        }
+        if (unit.isElephant) {
+            return false;
         }
         let supportingUnits = 0;
         let hexes = this.neighbors(hex);
@@ -794,7 +849,7 @@ export class Game {
     }
 
     drawCard(side) {
-        this.__addCardToHand(this.deck.deal(1)[0], side);
+        this.__addCardToHand(this.deck.deal(1, this.#shuffle)[0], side);
     }
 
     neighbors(hex) {

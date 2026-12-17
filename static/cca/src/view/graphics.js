@@ -1,9 +1,10 @@
 import { hex_to_pixel, hexOf, Point } from "../lib/hexlib.js";
+import { romanNumeral } from "../lib/roman_numerals.js";
 import { Game } from "../model/game.js";
 import { animationsEndAt, drawDecoration, isDrawnUnderUnits } from "./decorations.js";
 import { GraphicalContext } from "./graphical_context.js";
 import { renderCards } from "./cards_view.js";
-import { layout } from "./map.js";
+import { layout, MAP_HEIGHT, MAP_WIDTH } from "./map.js";
 import { pieceImageUrl } from "./piece_images.js";
 import { orderedPiecesLine } from "./messages.js";
 
@@ -93,14 +94,10 @@ function drawCoordinates(graphics, hex) {
 }
 
 
-const GRAVEYARD_LABELS = ['I', 'II', 'III', 'IV', 'V', 'VI'];
-const GRAVEYARD_ADJUSTMENTS = [-7, -12, -18, -18, -12, -18];
 function drawGraveyardHex(graphics, game, index, hex, unit) {
     const pixel = hex_to_pixel(layout, hex);
     graphics.drawCircle(pixel, layout.size.x * 0.7, 'darkgray');
-    const adjustment = GRAVEYARD_ADJUSTMENTS[index];
-    graphics.writeText(GRAVEYARD_LABELS[index],
-        pixel.add(new Point(adjustment, 10)), "30pt Times", "white");
+    graphics.writeCenteredText(romanNumeral(index + 1), pixel.add(new Point(0, 10)), "30pt Times", "white");
     if (unit && unit.isLeader) {
         drawLeader(graphics, pixel, unit, false, false, false);
     } else if (unit) {
@@ -167,6 +164,20 @@ function keepAnimating(graphics, game, now) {
  */
 export function redraw(graphics, game) {
     const now = performance.now();
+    drawBoard(graphics, game, now);
+    updateInfoMessage(game.toGame());
+    renderCards(game, document.getElementById("hand"), document.getElementById("current-card"));
+    enableButtons(game);
+    keepAnimating(graphics, game, now);
+}
+
+/**
+ * The map with its units, leaders, graveyard and the decorations of recent attacks
+ * @param {GraphicalContext} graphics
+ * @param {InteractiveGame} game
+ * @param {number} now the time of the animations
+ */
+export function drawBoard(graphics, game, now) {
     graphics.drawImage('images/cca_map_hq.jpg', new Point(0, 0));
 
     drawMovementTrails(graphics, layout, game);
@@ -191,9 +202,23 @@ export function redraw(graphics, game) {
 
     drawGraveyard(graphics, game);
     drawDecorationsOnTopOfUnits(graphics, game, now);
-    updateInfoMessage(game.toGame());
-    renderCards(game, document.getElementById("hand"), document.getElementById("current-card"));
-    enableButtons(game);
-    keepAnimating(graphics, game, now);
+}
+
+/**
+ * A picture of the board, off the page, with the attacks already animated
+ * @param {InteractiveGame} game
+ * @param {number} width the width of the picture; the map is scaled to it
+ * @returns {string} a data URL of a JPEG image
+ */
+export function boardPicture(game, width = 1200) {
+    const full = document.createElement("canvas");
+    full.width = MAP_WIDTH;
+    full.height = MAP_HEIGHT;
+    drawBoard(new GraphicalContext(full.getContext("2d")), game, Infinity);
+    const small = document.createElement("canvas");
+    small.width = width;
+    small.height = Math.round(MAP_HEIGHT * width / MAP_WIDTH);
+    small.getContext("2d").drawImage(full, 0, 0, small.width, small.height);
+    return small.toDataURL("image/jpeg", 0.85);
 }
 

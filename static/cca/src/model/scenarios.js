@@ -202,6 +202,67 @@ export class AkragasScenario extends Scenario {
 }
 
 /**
+ * Bagradas, 253 BC (First Punic War), scenario 3 of the base game: Xanthippus' Carthaginians,
+ * with 3 elephants, against Regulus' legions.  No special rules.  The setup comes from the map at
+ * https://www.commandsandcolors.net/ancients/scenario-list/first-punic-war-264-241-bc/003-bagradas-253-bc.html
+ */
+export class BagradasScenario extends Scenario {
+    firstSide = Side.CARTHAGINIAN;
+    sideNorth = Side.CARTHAGINIAN;
+    sideSouth = Side.ROMAN;
+    pointsToWin = 7;
+    commandNorth = 6;
+    commandSouth = 4;
+
+    placeUnitsOn(board) {
+        const C = Side.CARTHAGINIAN, R = Side.ROMAN;
+        board.placeUnit(hexOf(2, 0), new units.MediumCavalry(C));
+        board.placeUnit(hexOf(4, 0), new units.HeavyInfantry(C));
+        board.placeUnit(hexOf(6, 0), new units.HeavyInfantry(C));
+        board.placeUnit(hexOf(7, 0), new units.HeavyInfantry(C));
+        board.placeUnit(hexOf(8, 0), new units.HeavyInfantry(C));
+        board.placeUnit(hexOf(10, 0), new units.MediumCavalry(C));
+        board.placeUnit(hexOf(1, 1), new units.LightCavalry(C));
+        board.placeUnit(hexOf(2, 1), new units.LightCavalry(C));
+        board.placeUnit(hexOf(3, 1), new units.WarriorInfantry(C));
+        board.placeUnit(hexOf(4, 1), new units.WarriorInfantry(C));
+        board.placeUnit(hexOf(5, 1), new units.Elephant(C));
+        board.placeUnit(hexOf(6, 1), new units.Elephant(C));
+        board.placeUnit(hexOf(7, 1), new units.Elephant(C));
+        board.placeUnit(hexOf(9, 1), new units.LightCavalry(C));
+        board.placeUnit(hexOf(10, 1), new units.LightCavalry(C));
+        board.placeUnit(hexOf(2, 2), new units.LightInfantry(C));
+        board.placeUnit(hexOf(3, 2), new units.LightInfantry(C));
+        board.placeUnit(hexOf(7, 2), new units.LightInfantry(C));
+        board.placeUnit(hexOf(8, 2), new units.LightInfantry(C));
+        board.placeLeader(hexOf(2, 0), new Leader(C)); // Hasdrubal
+        board.placeLeader(hexOf(4, 0), new Leader(C)); // Xanthippus
+        board.placeLeader(hexOf(10, 0), new Leader(C)); // Hamilcar
+
+        board.placeUnit(hexOf(0, 6), new units.LightInfantry(R));
+        board.placeUnit(hexOf(2, 6), new units.LightInfantry(R));
+        board.placeUnit(hexOf(4, 6), new units.LightInfantry(R));
+        board.placeUnit(hexOf(6, 6), new units.LightInfantry(R));
+        board.placeUnit(hexOf(-2, 7), new units.LightCavalry(R));
+        board.placeUnit(hexOf(-1, 7), new units.AuxiliaInfantry(R));
+        board.placeUnit(hexOf(0, 7), new units.AuxiliaInfantry(R));
+        board.placeUnit(hexOf(1, 7), new units.MediumInfantry(R));
+        board.placeUnit(hexOf(2, 7), new units.MediumInfantry(R));
+        board.placeUnit(hexOf(3, 7), new units.MediumInfantry(R));
+        board.placeUnit(hexOf(4, 7), new units.MediumInfantry(R));
+        board.placeUnit(hexOf(5, 7), new units.AuxiliaInfantry(R));
+        board.placeUnit(hexOf(6, 7), new units.AuxiliaInfantry(R));
+        board.placeUnit(hexOf(7, 7), new units.LightCavalry(R));
+        board.placeUnit(hexOf(-2, 8), new units.MediumCavalry(R));
+        board.placeUnit(hexOf(0, 8), new units.HeavyInfantry(R));
+        board.placeUnit(hexOf(3, 8), new units.HeavyInfantry(R));
+        board.placeUnit(hexOf(6, 8), new units.MediumCavalry(R));
+        board.placeLeader(hexOf(1, 7), new Leader(R));
+        board.placeLeader(hexOf(4, 7), new Leader(R)); // Regulus
+    }
+}
+
+/**
  * The hex that takes the place of the given one when the board is turned around (180°):
  * north becomes south and west becomes east, and the map is mapped onto itself.
  * @param {Hex} hex

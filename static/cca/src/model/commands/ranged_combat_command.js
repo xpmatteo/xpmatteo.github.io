@@ -4,6 +4,8 @@ import { FirstDefenderRetreatPhase } from "../phases/FirstDefenderRetreatPhase.j
 import { RangedCombatRetreatPhase } from "../phases/RangedCombatRetreatPhase.js";
 import { AbstractCombatCommand } from "./abstract_combat_command.js";
 import { handleLeaderOfEliminatedUnit } from "../leader_combat.js";
+import { rampage } from "../elephant_combat.js";
+import { ElephantRetreatPhase } from "../phases/ElephantRetreatPhase.js";
 
 /**
  * The number of dice a unit rolls in ranged combat: 2, or 1 if it moved, plus those the card
@@ -49,9 +51,9 @@ class RangedCombatCommand extends AbstractCombatCommand {
             throw new Error(`Cannot Ranged Combat with unit at ${defendingHex} from ${attackingHex}`);
         }
         game.markUnitSpent(attackingUnit);
+        game.beginCombat(attackingHex, defendingHex);
 
-        let totalDamage, retreatHexes, diceResults, leaderEvents, leaderChecked;
-        [totalDamage, retreatHexes, diceResults, leaderEvents, leaderChecked] =
+        const { damage: totalDamage, retreatHexes, diceResults, leaderEvents, leaderChecked, elephantRetreat } =
             this.simpleAttack(attackingUnit, defendingHex, defendingUnit, game, attackingHex,
                 rangedCombatDiceCount(attackingUnit, attackingHex, game));
         let events = [];
@@ -61,6 +63,10 @@ class RangedCombatCommand extends AbstractCombatCommand {
         if (game.isUnitDead(defendingUnit)) {
             events.push(new UnitKilledEvent(defendingHex, defendingUnit));
             events.push(...handleLeaderOfEliminatedUnit(game, defendingHex, leaderChecked));
+        } else if (elephantRetreat > 0) {
+            // the retreat phase first, so that the leaders hit by the rampage evade before it
+            game.unshiftPhase(new ElephantRetreatPhase(defendingHex, defendingUnit.side, elephantRetreat));
+            events.push(...rampage(game, defendingHex));
         } else if (retreatHexes.length > 0) {
             game.unshiftPhase(new RangedCombatRetreatPhase(defendingHex, retreatHexes, defendingUnit.side));
         }

@@ -42,6 +42,11 @@ export class Autoplay {
         this.aiPlayer = aiPlayer;
         /** true while the AI is thinking or moving, so that clicks do not start a second run */
         this.busy = false;
+        /**
+         * Every decision of a player in this game, with what its search saw, for an evidence package
+         * @type {import("../ai_evidence.js").AiDecision[]}
+         */
+        this.decisions = [];
     }
 
     /**
@@ -49,10 +54,19 @@ export class Autoplay {
      * @returns {Promise<Command[]>}
      */
     async decide(player) {
-        if (player.decideMoveAsync) {
-            return await player.decideMoveAsync(this.game);
-        }
-        return player.decideMove(this.game);
+        const game = this.game.toGame();
+        const decision = {
+            atAction: this.game.actionCount,
+            turn: game.turnCount,
+            side: game.currentSide.name,
+            phase: game.describeCurrentPhase(),
+            player: player.constructor.name,
+        };
+        const commands = player.decideMoveAsync
+            ? await player.decideMoveAsync(this.game)
+            : player.decideMove(this.game);
+        this.decisions.push({ ...decision, chosen: commands.map(c => c.toString()), search: player.lastSearch || null });
+        return commands;
     }
 
     /** The AI plays South against a greedy player playing North */

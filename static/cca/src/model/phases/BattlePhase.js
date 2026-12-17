@@ -64,6 +64,8 @@ export class BattlePhase extends Phase {
                 });
             }
         });
+        // the phase ends only when no ordered unit can battle: this also makes the close
+        // combat of a warrior's charge compulsory, if a target remains
         if (commands.length === 0) {
             commands.push(endPhaseCommand());
         }

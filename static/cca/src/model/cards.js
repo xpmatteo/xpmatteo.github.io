@@ -193,10 +193,23 @@ export class Card {
     /**
      * @param {Unit} unit an ordered unit
      * @param {Game} game
-     * @returns {number} the maximum number of hexes the unit may move and still battle
+     * @returns {number} the maximum number of hexes the unit may move and still battle, not
+     *   counting a charge (the unit adds its chargeAllowance)
      */
     battleMovementAllowance(unit, game) {
         return unit.battleMovement;
+    }
+
+    /**
+     * Warriors may move further than their movement allowance if the last hex takes them
+     * adjacent to an enemy unit.  The charge adds to the movement the card allows: a card that
+     * changes the movement of foot units changes the charge too.
+     * @param {Unit} unit an ordered unit
+     * @param {Game} game
+     * @returns {number} the hexes the unit may add to its movement allowance to charge
+     */
+    chargeAllowance(unit, game) {
+        return unit.chargeMovement;
     }
 
     /**
@@ -620,8 +633,9 @@ function eligibleIfFoot(unit, game) {
     Double Time: order 4 or fewer foot units in a group spanning at most two sections.
     Each ordered unit may move two hexes and still close combat; light foot units gain no
     movement (they already move two), but auxilia may now battle after moving two.
-    Not implemented, as we do not have these units yet: war machines gain nothing;
-    warriors may move 2 or 3 hexes, but must then close combat.
+    Warriors may move 2 hexes, or charge 3 (the default charge allowance adds one hex to the
+    two), and must then close combat, like any unit that can (see BattlePhase).
+    Not implemented, as we do not have them yet: war machines gain nothing.
  */
 class DoubleTimeCard extends Card {
     name = "Double Time";
@@ -646,7 +660,7 @@ export const DOUBLE_TIME_CARD = new DoubleTimeCard();
 
 /*
     Line Command: order a group of foot units in adjacent linked hexes, in any sections.
-    Each unit may move no more than one hex, then fire or close combat.
+    Each unit may move no more than one hex, then fire or close combat: warriors cannot charge.
  */
 class LineCommandCard extends Card {
     name = "Line Command";
@@ -657,6 +671,10 @@ class LineCommandCard extends Card {
 
     movementAllowance(unit, game) {
         return unit.isFootUnit() ? Math.min(1, unit.movement) : unit.movement;
+    }
+
+    chargeAllowance(unit, game) {
+        return unit.isFootUnit() ? 0 : unit.chargeMovement;
     }
 }
 export const LINE_COMMAND_CARD = new LineCommandCard();

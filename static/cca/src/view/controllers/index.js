@@ -1,6 +1,7 @@
 import { AttackerRetreatPhase } from "../../model/phases/attacker_retreat_phase.js";
 import { BattlePhase } from "../../model/phases/BattlePhase.js";
 import { BonusCloseCombatPhase } from "../../model/phases/BonusCloseCombatPhase.js";
+import { ElephantRetreatPhase } from "../../model/phases/ElephantRetreatPhase.js";
 import { DiceOrderPhase } from "../../model/phases/dice_order_phase.js";
 import { FirePhase } from "../../model/phases/fire_phase.js";
 import { FirstDefenderEvasionPhase } from "../../model/phases/FirstDefenderEvasionPhase.js";
@@ -62,6 +63,7 @@ const CONTROLLERS = new Map([
     [AttackerRetreatPhase, ChooseHexController],
     [AttackerRetreatAfterFirstStrikePhase, ChooseHexController],
     [RangedCombatRetreatPhase, ChooseHexController],
+    [ElephantRetreatPhase, ChooseHexController],
     [LeaderEvadePhase, ChooseHexController],
     [MomentumAdvancePhase, ChooseHexController],
     [BonusCloseCombatPhase, ChooseHexController],

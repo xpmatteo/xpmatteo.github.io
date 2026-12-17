@@ -1,4 +1,5 @@
 import { Hex } from "../../lib/hexlib.js";
+import { LeaderKilledEvent, LeaderLeftMapEvent } from "../events.js";
 import { Command } from "./commands.js";
 
 export class LeaderEvadeCommand extends Command {
@@ -41,4 +42,43 @@ export function makeLeaderEvadeCommand(toHex, fromHex) {
         byFrom.set(fromHex, new LeaderEvadeCommand(toHex, fromHex));
     }
     return byFrom.get(fromHex);
+}
+
+/** The leader has nowhere left to evade: he leaves the map on his own side if he can, else he dies */
+class LeaderCannotEvadeCommand extends Command {
+    /** @param {Hex} fromHex */
+    constructor(fromHex) {
+        super();
+        this.fromHex = fromHex;
+        this.toHex = fromHex;
+    }
+
+    toString() {
+        return `Leader at ${this.fromHex} cannot evade`;
+    }
+
+    play(game) {
+        game.shiftPhase();
+        const leader = game.leaderAt(this.fromHex);
+        if (leader.evadeDestinations(this.fromHex, game).canLeaveMap) {
+            game.removeLeaderFromMap(this.fromHex);
+            return [new LeaderLeftMapEvent(this.fromHex, leader)];
+        }
+        game.killLeader(this.fromHex);
+        return [new LeaderKilledEvent(this.fromHex, leader)];
+    }
+}
+
+/** @type {Map<Hex, LeaderCannotEvadeCommand>} */
+const CANNOT_EVADE_COMMANDS = new Map();
+
+/**
+ * @param {Hex} fromHex
+ * @returns {LeaderCannotEvadeCommand}
+ */
+export function makeLeaderCannotEvadeCommand(fromHex) {
+    if (!CANNOT_EVADE_COMMANDS.has(fromHex)) {
+        CANNOT_EVADE_COMMANDS.set(fromHex, new LeaderCannotEvadeCommand(fromHex));
+    }
+    return CANNOT_EVADE_COMMANDS.get(fromHex);
 }

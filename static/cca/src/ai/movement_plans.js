@@ -32,18 +32,7 @@ import { LeaderMoveCommand } from "../model/commands/leader_move_command.js";
 import { Command } from "../model/commands/commands.js";
 import { MovementPhase } from "../model/phases/MovementPhase.js";
 import { attackProximityScoreForHex } from "./score.js";
-
-/** Small seedable PRNG, so that plan i is reproducible without touching Math.random */
-function seededRandom(seed) {
-    let a = (seed * 0x9E3779B1) >>> 0;
-    return function () {
-        a = (a + 0x6D2B79F5) >>> 0;
-        let t = a;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
+import { seededRandom } from "../lib/random.js";
 
 /**
  * @param {Game} game
@@ -107,7 +96,8 @@ function bestLeaderMove(game, fromHex, moves) {
  * @returns {MoveCommand[]} the moves that were played
  */
 export function playPlan(game, index, deviation) {
-    const random = seededRandom(index);
+    // the multiplier spreads the seeds of neighboring plans apart
+    const random = seededRandom(index * 0x9E3779B1);
     const phase = game.currentPhase;
     const movesFrom = phase instanceof MovementPhase ?
         hex => phase.validMovesOfUnitAt(game, hex) :

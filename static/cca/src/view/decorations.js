@@ -2,7 +2,10 @@ import { hex_to_pixel, Point } from "../lib/hexlib.js";
 import {
     BattleBackEvent,
     DamageEvent,
+    BlockedRetreatEvent,
     LeaderKilledEvent,
+    RampageEvent,
+    RetreatLossEvent,
     SideSwitchedTo,
     UnitKilledEvent,
 } from "../model/events.js";
@@ -54,6 +57,25 @@ export class MutualDamageDecoration {
 }
 
 /**
+ * The 2 dice an elephant rolls for a unit or leader next to it when it rampages: like an
+ * attack, but several are shown at once, one after the other
+ */
+export class RampageDecoration {
+    /**
+     * @param {RampageEvent} event
+     * @param {number} shownAt
+     */
+    constructor(event, shownAt) {
+        this.event = event;
+        this.shownAt = shownAt;
+    }
+
+    get endsAt() {
+        return this.shownAt + attackAnimationMs(this.event.diceResults.length);
+    }
+}
+
+/**
  * @param {(GameEvent|AttackDecoration|MutualDamageDecoration)[]} decorations changed in place
  * @param {GameEvent} event
  * @param {number} now the time in milliseconds, as performance.now()
@@ -63,6 +85,10 @@ export function addDecoration(decorations, event, now = 0) {
         addDamage(decorations, event, now);
     } else if (event instanceof BattleBackEvent) {
         decorations.unshift(event);
+    } else if (event instanceof RampageEvent) {
+        decorations.push(new RampageDecoration(event, Math.max(now, animationsEndAt(decorations))));
+    } else if (event instanceof BlockedRetreatEvent || event instanceof RetreatLossEvent) {
+        decorations.push(event);
     } else if (event instanceof UnitKilledEvent || event instanceof LeaderKilledEvent) {
         decorations.push(event);
     } else if (event instanceof SideSwitchedTo) {
@@ -93,7 +119,16 @@ function addDamage(decorations, event, now) {
     if (previous >= 0) {
         decorations.splice(previous, 1);
     }
+    // the rampage and blocked retreat of the previous attack go with it
+    for (let i = decorations.length - 1; i >= 0; i--) {
+        if (isPartOfRampage(decorations[i])) decorations.splice(i, 1);
+    }
     decorations.unshift(new AttackDecoration(event, now));
+}
+
+function isPartOfRampage(decoration) {
+    return decoration instanceof RampageDecoration || decoration instanceof BlockedRetreatEvent ||
+        decoration instanceof RetreatLossEvent;
 }
 
 /**
@@ -124,6 +159,10 @@ export function drawDecoration(graphics, game, decoration, now) {
     } else if (decoration instanceof MutualDamageDecoration) {
         drawAttackDecoration(graphics, game, decoration.attack, now);
         drawAttackDecoration(graphics, game, decoration.battleBack, now);
+    } else if (decoration instanceof RampageDecoration) {
+        drawRampageDecoration(graphics, game, decoration, now);
+    } else if (decoration instanceof BlockedRetreatEvent || decoration instanceof RetreatLossEvent) {
+        drawDamage(graphics, game, decoration.unit, decoration.damage);
     } else if (decoration instanceof UnitKilledEvent) {
         graphics.drawCross(hex_to_pixel(layout, decoration.hex), 20, 'red');
     } else if (decoration instanceof LeaderKilledEvent) {
@@ -146,6 +185,18 @@ function drawAttackDecoration(graphics, game, decoration, now) {
         drawDamage(graphics, game, event.defendingUnit, event.damage);
     }
 }
+/**
+ * The arrow from the elephant and the 2 dice, then the damage on the unit
+ */
+function drawRampageDecoration(graphics, game, decoration, now) {
+    const event = decoration.event;
+    drawAttack(graphics, hex_to_pixel(layout, event.elephantHex), hex_to_pixel(layout, event.hex),
+        event.diceResults, false, now - decoration.shownAt);
+    if (now >= decoration.endsAt && !event.target.isLeader) {
+        drawDamage(graphics, game, event.target, event.damage);
+    }
+}
+
 function drawDamage(graphics, game, unit, damage) {
     const hex = game.hexOfUnit(unit);
     if (hex) {

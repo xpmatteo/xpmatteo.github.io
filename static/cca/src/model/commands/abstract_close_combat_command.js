@@ -1,6 +1,7 @@
 import { Hex } from "../../lib/hexlib.js";
 import { RESULT_LIGHT } from "../dice.js";
 import { DamageEvent, UnitKilledEvent } from "../events.js";
+import { rampage } from "../elephant_combat.js";
 import { handleLeaderOfEliminatedUnit } from "../leader_combat.js";
 import { AbstractCombatCommand } from "./abstract_combat_command.js";
 
@@ -24,18 +25,22 @@ export const StrikeOutcome = Object.freeze({
 /**
  * The number of dice a unit rolls in close combat (also against an evading unit or a lone
  * leader).  An ordered attacker rolls its own dice plus those the card adds for the units it
- * ordered; a unit battling back or striking first rolls only its own dice.
+ * ordered; a unit battling back or striking first rolls only its own dice.  The unit's own dice
+ * may depend on its target (an elephant rolls the dice of the unit it battles) and on its
+ * strength when the combat began (a full-strength warrior rolls one more die).
  * @param {Unit} unit
  * @param {Game} game
  * @param {string} strike one of the Strike values
+ * @param {Unit|Leader} [target] the unit or leader it battles
  * @returns {number}
  */
-export function closeCombatDiceCount(unit, game, strike = Strike.ORDERED) {
+export function closeCombatDiceCount(unit, game, strike = Strike.ORDERED, target = undefined) {
+    const own = unit.closeCombatDiceAgainst(target, game);
     const card = game.currentCard;
     if (strike === Strike.ORDERED && card && game.isOrdered(unit)) {
-        return unit.diceCount + card.closeCombatBonusDice(unit, game, game.hasMadeBonusCloseCombat(unit));
+        return own + card.closeCombatBonusDice(unit, game, game.hasMadeBonusCloseCombat(unit));
     }
-    return unit.diceCount;
+    return own;
 }
 
 /**
@@ -64,15 +69,18 @@ export class AbstractCloseCombatCommand extends AbstractCombatCommand {
      *   along these hexes
      * @param {function(): Phase} [phases.afterElimination] a phase that follows the target's
      *   elimination; a surviving leader of the target evades before it
+     * @param {function(number): Phase} phases.elephantRetreat the phase in which the target, if an
+     *   elephant, retreats this many hexes after its rampage
      * @returns {{events: GameEvent[], outcome: string}} outcome is one of the StrikeOutcome values
      */
     strike(game, strikerHex, targetHex, strike, phases) {
         const striker = game.unitAt(strikerHex);
         const target = game.unitAt(targetHex);
-        const diceCount = closeCombatDiceCount(striker, game, strike);
-        const [damage, retreatHexes, diceResults, leaderEvents, leaderChecked] =
+        const diceCount = closeCombatDiceCount(striker, game, strike, target);
+        const { damage, retreatHexes, diceResults, rerollRounds, leaderEvents, leaderChecked, elephantRetreat } =
             this.simpleAttack(striker, targetHex, target, game, strikerHex, diceCount);
-        const events = [new DamageEvent(striker, target, targetHex, damage, diceResults, strikerHex), ...leaderEvents];
+        const events = [
+            new DamageEvent(striker, target, targetHex, damage, diceResults, strikerHex, rerollRounds), ...leaderEvents];
         game.damageUnit(target, damage);
         if (game.isUnitDead(target)) {
             events.push(new UnitKilledEvent(targetHex, target));
@@ -82,6 +90,12 @@ export class AbstractCloseCombatCommand extends AbstractCombatCommand {
             events.push(...handleLeaderOfEliminatedUnit(game, targetHex, leaderChecked));
             return { events, outcome: StrikeOutcome.ELIMINATED };
         }
+        if (elephantRetreat > 0) {
+            // the retreat phase first, so that the leaders hit by the rampage evade before it
+            game.unshiftPhase(phases.elephantRetreat(elephantRetreat));
+            events.push(...rampage(game, targetHex));
+            return { events, outcome: StrikeOutcome.RETREATS };
+        }
         if (retreatHexes.length > 0) {
             game.unshiftPhase(phases.retreat(retreatHexes));
             return { events, outcome: StrikeOutcome.RETREATS };
@@ -89,11 +103,12 @@ export class AbstractCloseCombatCommand extends AbstractCombatCommand {
         return { events, outcome: StrikeOutcome.HOLDS };
     }
 
-    leaderSymbolsScoreHits() {
+    isCloseCombat() {
         return true;
     }
 
+    /** Light units score no hits with swords; elephants ignore sword hits */
     doesSwordsResultInflictDamage(attackingUnit, defendingUnit) {
-        return attackingUnit.weight !== RESULT_LIGHT;
+        return attackingUnit.weight !== RESULT_LIGHT && !defendingUnit.isElephant;
     }
 }

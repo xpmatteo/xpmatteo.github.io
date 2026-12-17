@@ -17,6 +17,7 @@ export class CloseCombatWithEvasionCommand extends Command {
     }
 
     play(game) {
+        game.beginCombat(this.fromHex, this.toHex);
         game.unshiftPhase(new FirstDefenderEvasionPhase(this.defendingSide, game.evasionPaths(this.toHex), this.toHex, this.fromHex));
         return [];
     }

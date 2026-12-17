@@ -1,6 +1,7 @@
 import { Hex } from "../../lib/hexlib.js";
 import { BattleBackEvent } from "../events.js";
 import { AttackerRetreatPhase } from "../phases/attacker_retreat_phase.js";
+import { ElephantRetreatPhase } from "../phases/ElephantRetreatPhase.js";
 import { AbstractCloseCombatCommand, closeCombatDiceCount, Strike } from "./abstract_close_combat_command.js";
 
 class IgnoreFlagAndBattleBackCommand extends AbstractCloseCombatCommand {
@@ -20,12 +21,14 @@ class IgnoreFlagAndBattleBackCommand extends AbstractCloseCombatCommand {
 
     play(game) {
         const battleBackUnit = game.unitAt(this.battleBackHex);
+        const attackingUnit = game.unitAt(this.originalAttackerHex);
         const events = [new BattleBackEvent(this.originalAttackerHex, this.battleBackHex,
-            closeCombatDiceCount(battleBackUnit, game, Strike.BATTLE_BACK))];
+            closeCombatDiceCount(battleBackUnit, game, Strike.BATTLE_BACK, attackingUnit))];
         // leave the retreat phase first, so that the phases the battle back pushes come next
         game.shiftPhase();
         const battleBack = this.strike(game, this.battleBackHex, this.originalAttackerHex, Strike.BATTLE_BACK, {
             retreat: retreatHexes => new AttackerRetreatPhase(this.originalAttackerHex, retreatHexes),
+            elephantRetreat: distance => new ElephantRetreatPhase(this.originalAttackerHex, attackingUnit.side, distance),
         });
         return events.concat(battleBack.events);
     }

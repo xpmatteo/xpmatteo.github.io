@@ -1,7 +1,7 @@
 import { Hex } from "../../lib/hexlib.js";
 import { resolveAttackOnLoneLeader } from "../leader_combat.js";
 import { Command } from "./commands.js";
-import { closeCombatDiceCount } from "./abstract_close_combat_command.js";
+import { closeCombatDiceCount, Strike } from "./abstract_close_combat_command.js";
 import { rangedCombatDiceCount } from "./ranged_combat_command.js";
 
 /**
@@ -30,8 +30,9 @@ class AttackLeaderCommand extends Command {
         if (!attackingUnit || !leader || game.unitAt(this.toHex) || leader.side === attackingUnit.side) {
             throw new Error(`Cannot attack leader at ${this.toHex} from ${this.fromHex}`);
         }
+        game.beginCombat(this.fromHex);
         const isCloseCombat = this.toHex.distance(this.fromHex) === 1;
-        const diceCount = isCloseCombat ? closeCombatDiceCount(attackingUnit, game) : rangedCombatDiceCount(attackingUnit, this.fromHex, game);
+        const diceCount = isCloseCombat ? closeCombatDiceCount(attackingUnit, game, Strike.ORDERED, leader) : rangedCombatDiceCount(attackingUnit, this.fromHex, game);
         game.markUnitSpent(attackingUnit);
         return resolveAttackOnLoneLeader(game, this.toHex, game.roll(diceCount));
     }

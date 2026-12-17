@@ -31,7 +31,7 @@ export const IMAGE_URLS = [
     'images/units/car_inf_lt_bow.png',
     'images/units/car_inf_lt_slings.png',
     'images/units/car_inf_md.png',
-    'images/units/car_inf_wa.png',
+    'images/units/car_inf_war.png',
     'images/units/car_leader.png',
 
     'images/cards/Clash of Shields.gif',

@@ -1,12 +1,16 @@
 import { CavalryMomentumAdvanceScenario } from "./rule_scenarios/CavalryMomentumAdvanceScenario.js";
+import { WarriorChargeScenario } from "./rule_scenarios/WarriorChargeScenario.js";
+import { ElephantChargeScenario } from "./rule_scenarios/ElephantChargeScenario.js";
+import { ElephantRampageScenario } from "./rule_scenarios/ElephantRampageScenario.js";
 import {
-    AkragasScenario, FlippedScenario, HeavyVersusLightScenario, MeleeScenario, OneToOneMeleeScenario,
+    AkragasScenario, BagradasScenario, FlippedScenario, HeavyVersusLightScenario, MeleeScenario, OneToOneMeleeScenario,
     TwoOnTwoMeleeScenario,
 } from "./scenarios.js";
 
 /** The scenarios the page can open with ?scenario=<name>, with the label the start screen shows */
 const SCENARIOS = {
     akragas: { label: "Akragas", make: () => new AkragasScenario() },
+    bagradas: { label: "Bagradas", make: () => new BagradasScenario() },
     melee: { label: "Melee", make: () => new MeleeScenario() },
     oneToOneMelee: { label: "One-to-one melee", make: () => new OneToOneMeleeScenario() },
     twoOnTwoMelee: { label: "Two-on-two melee", make: () => new TwoOnTwoMeleeScenario() },
@@ -15,6 +19,9 @@ const SCENARIOS = {
     cavalryMomentumAdvance: {
         label: "Rule: cavalry momentum advance", make: () => new CavalryMomentumAdvanceScenario(),
     },
+    warriorCharge: { label: "Rule: warrior charge", make: () => new WarriorChargeScenario() },
+    elephantCharge: { label: "Rule: elephant charge", make: () => new ElephantChargeScenario() },
+    elephantRampage: { label: "Rule: elephant rampage", make: () => new ElephantRampageScenario() },
 };
 
 export const SCENARIO_NAMES = Object.keys(SCENARIOS);

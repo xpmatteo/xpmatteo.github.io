@@ -2,6 +2,7 @@ import { Hex } from "../../lib/hexlib.js";
 import { BattleBackEvent } from "../events.js";
 import { MomentumAdvancePhase } from "../phases/MomentumAdvancePhase.js";
 import { AttackerRetreatPhase } from "../phases/attacker_retreat_phase.js";
+import { ElephantRetreatPhase, WhenElephantHolds } from "../phases/ElephantRetreatPhase.js";
 import { FirstDefenderRetreatPhase } from "../phases/FirstDefenderRetreatPhase.js";
 import { FirstStrikePhase } from "../phases/FirstStrikePhase.js";
 import { AbstractCloseCombatCommand, closeCombatDiceCount, Strike, StrikeOutcome } from "./abstract_close_combat_command.js";
@@ -27,6 +28,7 @@ class CloseCombatCommand extends AbstractCloseCombatCommand {
      * dice roll, otherwise the combat is resolved at once.
      */
     play(game) {
+        game.beginCombat(this.fromHex, this.toHex);
         const defendingUnit = game.unitAt(this.toHex);
         if (defendingUnit && game.holdsFirstStrike(defendingUnit.side)) {
             game.unshiftPhase(new FirstStrikePhase(defendingUnit.side, this.toHex, this.fromHex));
@@ -54,13 +56,19 @@ class CloseCombatCommand extends AbstractCloseCombatCommand {
             afterElimination: () => new MomentumAdvancePhase(defendingHex, attackingHex),
             retreat: retreatHexes => new FirstDefenderRetreatPhase(
                 attackingHex, defendingUnit.side, defendingHex, retreatHexes, battleBackAllowed),
+            elephantRetreat: distance => new ElephantRetreatPhase(defendingHex, defendingUnit.side, distance, {
+                opponentHex: attackingHex,
+                momentumAdvance: true,
+                whenHolds: battleBackAllowed ? WhenElephantHolds.BATTLE_BACK : WhenElephantHolds.NOTHING,
+            }),
         });
         const events = attack.events;
         if (attack.outcome === StrikeOutcome.HOLDS && battleBackAllowed) {
             events.push(new BattleBackEvent(attackingHex, defendingHex,
-                closeCombatDiceCount(defendingUnit, game, Strike.BATTLE_BACK)));
+                closeCombatDiceCount(defendingUnit, game, Strike.BATTLE_BACK, attackingUnit)));
             const battleBack = this.strike(game, defendingHex, attackingHex, Strike.BATTLE_BACK, {
                 retreat: retreatHexes => new AttackerRetreatPhase(attackingHex, retreatHexes),
+                elephantRetreat: distance => new ElephantRetreatPhase(attackingHex, attackingUnit.side, distance),
             });
             events.push(...battleBack.events);
         }
