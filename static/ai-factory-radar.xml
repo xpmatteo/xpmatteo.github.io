@@ -7,6 +7,13 @@
     <language>en</language>
     <atom:link href="https://matteo.vaccari.name/ai-factory-radar.xml" rel="self" type="application/rss+xml"/>
     <item>
+      <title>An 80% dark factory: Claude Code + Hermes Agent on a NAS</title>
+      <link>https://angelo-lima.fr/en/dark-factory-80-percent-claude-code-en/</link>
+      <guid isPermaLink="true">https://angelo-lima.fr/en/dark-factory-80-percent-claude-code-en/</guid>
+      <pubDate>Thu, 17 Dec 2026 06:58:13 GMT</pubDate>
+      <description>&lt;p&gt;&lt;strong&gt;Angélo Lima — December 5, 2026&lt;/strong&gt;&lt;/p&gt;&lt;ul&gt;&lt;li&gt;&lt;strong&gt;Architecture:&lt;/strong&gt; Lima develops an internal training application through Telegram, Hermes Agent on a four-core NAS, and headless Claude Code in fresh Git worktrees.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Workflow:&lt;/strong&gt; Specification and plan approvals precede TDD, specialist code/security reviews and commits. A Bash pipeline handles subscription-limit resets, CI retries (maximum two), merging and development deployments.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Results:&lt;/strong&gt; December 2–4: 17 merged requests, 129 non-merge commits and 7,865 tests. Five changes reached the development environment during one unattended night.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Validation gap:&lt;/strong&gt; Despite passing tests, users could not reach the content-creation screens. Manual exploration exposed missing navigation.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Factory defect:&lt;/strong&gt; A silently failed script step deployed an outdated checkout. The proposed safeguard verifies the expected commit before deployment.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Human oversight:&lt;/strong&gt; Security decisions, designer and IT approval, data-protection sign-off and production releases remain human responsibilities.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Next steps:&lt;/strong&gt; Independent hidden acceptance scenarios, browser-based testing and production feedback are proposed, not implemented.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Takeaway:&lt;/strong&gt; Test the delivery machinery itself and independently verify user journeys, not just individual features.&lt;/li&gt;&lt;li&gt;&lt;strong&gt;Evidence:&lt;/strong&gt; One short, self-reported experience; no comparative cost or quality baseline. The 80% label is qualitative, not measured autonomy. Full original article consulted.&lt;/li&gt;&lt;/ul&gt;</description>
+    </item>
+    <item>
       <title>How to run a fleet of AI coding agents unattended: roles, protocol, gates, and the exit rule</title>
       <link>https://verygood.ventures/blog/building-with-an-agent-fleet/</link>
       <guid isPermaLink="true">https://verygood.ventures/blog/building-with-an-agent-fleet/</guid>
