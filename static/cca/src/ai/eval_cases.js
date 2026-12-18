@@ -17,6 +17,8 @@ import { turnSteps } from "./turn_steps.js";
  *   doesNotAttack:  ["4,3", ...]  the AI attacks none of these hexes
  *   movesAway:      [{"from": "2,4", "atLeast": 2}]  the unit that starts the turn on 2,4 ends it
  *                                 alive and at least that many hexes from every enemy unit
+ *   supportedAtLeast: 10  at the end of the turn at least that many AI units are supported, that
+ *                                 is next to two friends: the line has not been broken
  *   prefer:         ["REGEX", ...]  at least one matches the commands of the turn (see turnText)
  *   avoid:          ["REGEX", ...]  none matches the commands of the turn
  */
@@ -29,6 +31,7 @@ export const EVAL_CASE_FORMAT = 2;
  * @property {string[]} [attacks]
  * @property {string[]} [doesNotAttack]
  * @property {{from: string, atLeast: number}[]} [movesAway]
+ * @property {number} [supportedAtLeast]
  * @property {string[]} [prefer]
  * @property {string[]} [avoid]
  */
@@ -144,6 +147,13 @@ export function judgeTurn(expect, turn) {
             failures.push(`the unit from ${from} ends on ${hexName(turn.end.hexOfUnit(unit))}, ${distance} from an enemy`);
         }
     }
+    if (expect.supportedAtLeast) {
+        let supported = 0;
+        turn.end.foreachUnitOfSide(turn.start.currentSideRaw, (unit, hex) => {
+            if (turn.end.isSupported(hex)) supported++;
+        });
+        if (supported < expect.supportedAtLeast) failures.push(`only ${supported} units are supported`);
+    }
     const text = turnText(turn);
     const matches = pattern => new RegExp(pattern, "m").test(text);
     const prefer = expect.prefer || [];
@@ -166,8 +176,9 @@ export function judgeTurn(expect, turn) {
  * @returns {EvalCase}
  */
 export function makeEvalCase({ position, name, description, expect, runs = 10, minPassRate = 0.8, iterations = 3000 }) {
-    const checks = ["attacks", "doesNotAttack", "movesAway", "prefer", "avoid"];
-    const kept = Object.fromEntries(checks.filter(k => expect[k] && expect[k].length > 0).map(k => [k, expect[k]]));
+    const checks = ["attacks", "doesNotAttack", "movesAway", "supportedAtLeast", "prefer", "avoid"];
+    const isSet = value => typeof value === "number" ? value > 0 : value !== undefined && value.length > 0;
+    const kept = Object.fromEntries(checks.filter(k => isSet(expect[k])).map(k => [k, expect[k]]));
     if (Object.keys(kept).length === 0) throw new Error(`An eval case needs at least one of ${checks.join(", ")}`);
     // fail now, not when the case runs
     const game = loadPosition(position);

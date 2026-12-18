@@ -2,7 +2,6 @@ import { Hex } from "../../lib/hexlib.js";
 import * as dice from "../dice.js";
 import { Command, handleFlags } from "./commands.js";
 import { checkLeaderOfDamagedUnit } from "../leader_combat.js";
-import { rollWithSwordRerolls } from "../elephant_combat.js";
 
 export class AbstractCombatCommand extends Command {
     constructor() {
@@ -36,11 +35,10 @@ export class AbstractCombatCommand extends Command {
      * leader and loses blocks without being eliminated, the leader casualty check is made here
      * (it decides whether the leader can bolster morale); the caller applies the damage.
      *
-     * Elephants (see elephant_combat.js): an elephant in close combat re-rolls its swords that
-     * hit; an elephant ignores sword hits, and in close combat with cavalry or chariots it
-     * ignores one red square hit and may ignore one flag (it always does), while the cavalry or
-     * chariot retreats one more hex for each flag.  An elephant does not retreat here: the
-     * caller makes it rampage, then retreat elephantRetreat hexes.
+     * The units decide their special rules: how the attacker rolls in close combat, and which
+     * hits and flags the defender ignores and how far it retreats.  A unit that rampages on
+     * retreat (an elephant, see elephant_combat.js) does not retreat here: the caller makes it
+     * rampage, then retreat elephantRetreat hexes.
      * @param {Unit} attackingUnit
      * @param {Hex} defendingHex
      * @param {Unit} defendingUnit
@@ -54,24 +52,20 @@ export class AbstractCombatCommand extends Command {
      *   of the leader casualty check, whether that check was made, and the hexes an elephant must retreat
      */
     simpleAttack(attackingUnit, defendingHex, defendingUnit, game, attackingHex, diceCount) {
-        const isCloseCombat = this.isCloseCombat();
-        const swordsHit = this.doesSwordsResultInflictDamage(attackingUnit, defendingUnit);
-        let diceResults, rerollRounds = [];
-        if (isCloseCombat && attackingUnit.isElephant && swordsHit) {
-            ({ diceResults, rerollRounds } = rollWithSwordRerolls(game, diceCount));
-        } else {
-            diceResults = game.roll(diceCount);
-        }
-        const frightened = isCloseCombat && (
-            (attackingUnit.isElephant && defendingUnit.isCavalryOrChariot) ||
-            (defendingUnit.isElephant && attackingUnit.isCavalryOrChariot));
+        /** @type {Combat} */
+        const combat = {
+            game, attacker: attackingUnit, attackerHex: attackingHex, defender: defendingUnit, defenderHex: defendingHex,
+            isCloseCombat: this.isCloseCombat(),
+            swordsHit: this.doesSwordsResultInflictDamage(attackingUnit, defendingUnit),
+        };
+        const { diceResults, rerollRounds } = combat.isCloseCombat
+            ? attackingUnit.rollCloseCombat(combat, diceCount)
+            : { diceResults: game.roll(diceCount), rerollRounds: [] };
 
         const leaderSymbolsHit = this.leaderSymbolsScoreHits() &&
             game.hasLeaderBenefitInCloseCombat(attackingUnit, attackingHex);
-        let hits = defendingUnit.calculateDamage(diceResults, swordsHit, leaderSymbolsHit);
-        if (frightened && defendingUnit.isElephant && diceResults.includes(dice.RESULT_HEAVY)) {
-            hits--;
-        }
+        const hits = defendingUnit.calculateDamage(diceResults, combat.swordsHit, leaderSymbolsHit) -
+            defendingUnit.ignoredHits(combat, diceResults);
         const strength = game.unitStrength(defendingUnit);
         const leaderEvents = [];
         let leaderChecked = false;
@@ -80,20 +74,19 @@ export class AbstractCombatCommand extends Command {
             leaderEvents.push(...checkLeaderOfDamagedUnit(game, defendingHex));
         }
 
-        let numberOfFlags = diceResults.filter(r => r === dice.RESULT_FLAG).length;
+        const numberOfFlags = diceResults.filter(r => r === dice.RESULT_FLAG).length;
         let ignorableFlags = game.isSupported(defendingHex) ? 1 : 0;
-        ignorableFlags += defendingUnit.ignorableFlags(game);
+        ignorableFlags += defendingUnit.ignorableFlags(combat);
         if (game.leaderAt(defendingHex) && defendingUnit.benefitsFromLeaders) {
             ignorableFlags++;
         }
-        if (defendingUnit.isElephant) {
-            if (frightened) ignorableFlags++;
-            const elephantRetreat = Math.max(0, numberOfFlags - ignorableFlags) * defendingUnit.retreatHexes;
+        const retreatHexesPerFlag = defendingUnit.retreatHexesPerFlag(combat);
+        if (defendingUnit.rampagesOnRetreat) {
+            const elephantRetreat = Math.max(0, numberOfFlags - ignorableFlags) * retreatHexesPerFlag;
             return { damage: hits, retreatHexes: [], diceResults, rerollRounds, leaderEvents, leaderChecked, elephantRetreat };
         }
-        const retreatHexesPerFlag = defendingUnit.retreatHexes + (frightened ? 1 : 0);
-        let maxDistanceRequired = numberOfFlags * retreatHexesPerFlag;
-        let retreatPaths = game.retreatPaths(defendingHex, maxDistanceRequired, defendingUnit.side);
+        const maxDistanceRequired = numberOfFlags * retreatHexesPerFlag;
+        const retreatPaths = game.retreatPaths(defendingHex, maxDistanceRequired, defendingUnit.side);
         const flagResult = handleFlags(numberOfFlags, retreatHexesPerFlag, ignorableFlags, retreatPaths);
         const totalDamage = flagResult.damage + hits;
         if (!leaderChecked && flagResult.damage > 0 && totalDamage < strength && game.leaderAt(defendingHex)) {

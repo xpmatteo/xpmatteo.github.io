@@ -1,7 +1,6 @@
 import { GameLog, snapshotBefore } from "./game_log.js";
 import { Hex } from "./lib/hexlib.js";
 import { endPhaseCommand } from "./model/commands/EndPhaseCommand.js";
-import { makeMoveCommand } from "./model/commands/move_command.js";
 import { Game } from "./model/game.js";
 import { controllerFor } from "./view/controllers/index.js";
 import { addDecoration, animationsEndAt } from "./view/decorations.js";
@@ -188,20 +187,8 @@ export class InteractiveGame {
         return this.#game.unitStrength(unit);
     }
 
-    unshiftPhase(phase) {
-        this.#game.unshiftPhase(phase);
-    }
-
-    opposingSide(side) {
-        return this.#game.opposingSide(side);
-    }
-
     get pointsToWin() {
         return this.#game.pointsToWin;
-    }
-
-    killedUnitsOfSide(side) {
-        return this.#game.killedUnitsOfSide(side);
     }
 
     get deadUnitsNorth() {
@@ -210,10 +197,6 @@ export class InteractiveGame {
 
     get deadUnitsSouth() {
         return this.#game.deadUnitsSouth;
-    }
-
-    markUnitSpent(unit) {
-        this.#game.markUnitSpent(unit);
     }
 
     isSpent(unit) {
@@ -249,16 +232,8 @@ export class InteractiveGame {
         return this.#game.unitAt(hex);
     }
 
-    get units() {
-        return this.#game.units;
-    }
-
     placeUnit(hex, unit) {
         this.#game.placeUnit(hex, unit);
-    }
-
-    get gameStatus() {
-        return this.#game.gameStatus;
     }
 
     /**
@@ -344,43 +319,13 @@ export class InteractiveGame {
         return Math.max(0, animationsEndAt(this.#decorations) - performance.now());
     }
 
-    moveUnit(hex, fromHex) {
-        this.#game.executeCommand(makeMoveCommand(hex, fromHex));
-    }
-
     isTerminal() {
         return this.#game.isTerminal();
-    }
-
-    subtractOffMap(hexes) {
-        return this.#game.subtractOffMap(hexes);
-    }
-
-    subtractOccupiedHexes(hexes) {
-        return this.#game.subtractOccupiedHexes(hexes);
-    }
-
-    endPhase() {
-        console.log('END PHASE');
-        this.deselectUnit();
-        return this.#game.endPhase();
     }
 
     deselectUnit() {
         this.#selectedUnit = undefined;
         this.#selectedLeader = undefined;
-    }
-
-    clone() {
-        return new InteractiveGame(this.#game.clone());
-    }
-
-    makeKey() {
-        return this.#game.makeKey();
-    }
-
-    get currentSideRaw() {
-        return this.#game.currentSideRaw;
     }
 
     isOrdered(unit) {
@@ -391,28 +336,12 @@ export class InteractiveGame {
         this.#game.orderUnit(hex);
     }
 
-    unorderUnit(hex) {
-        this.#game.unorderUnit(hex);
-    }
-
     get numberOfOrderedUnits() {
         return this.#game.numberOfOrderedUnits;
     }
 
-    get sideSouth() {
-        return this.#game.scenario.sideSouth;
-    }
-
     get handSouth() {
         return this.#game.handSouth;
-    }
-
-    commandSize(side) {
-        return this.#game.commandSize(side);
-    }
-
-    hand(side) {
-        return this.#game.hand(side);
     }
 
     playCard(card) {
@@ -445,28 +374,12 @@ export class InteractiveGame {
         this.#game.placeLeader(hex, leader);
     }
 
-    leaderAt(hex) {
-        return this.#game.leaderAt(hex);
-    }
-
-    hexOfLeader(leader) {
-        return this.#game.hexOfLeader(leader);
-    }
-
     foreachLeader(f) {
         this.#game.foreachLeader(f);
     }
 
     isLeaderOrdered(leader) {
         return this.#game.isLeaderOrdered(leader);
-    }
-
-    orderLeader(hex) {
-        this.#game.orderLeader(hex);
-    }
-
-    unorderLeader(hex) {
-        this.#game.unorderLeader(hex);
     }
 
     get deadLeadersNorth() {

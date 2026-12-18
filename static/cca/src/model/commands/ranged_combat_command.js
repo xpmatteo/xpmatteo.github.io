@@ -1,6 +1,5 @@
 import { Hex } from "../../lib/hexlib.js";
 import { DamageEvent, UnitKilledEvent } from "../events.js";
-import { FirstDefenderRetreatPhase } from "../phases/FirstDefenderRetreatPhase.js";
 import { RangedCombatRetreatPhase } from "../phases/RangedCombatRetreatPhase.js";
 import { AbstractCombatCommand } from "./abstract_combat_command.js";
 import { handleLeaderOfEliminatedUnit } from "../leader_combat.js";

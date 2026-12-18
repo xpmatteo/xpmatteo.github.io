@@ -117,6 +117,81 @@ export function scoreGreedy(game, side) {
 }
 
 /**
+ * The close combat dice of a side, each unit's in proportion to the blocks it has left, times the
+ * square root of its command: a side with few cards has fewer choices, and orders fewer units
+ * well.  The square root is a compromise: cards count, but less than units.
+ * @param {Game} game
+ * @param {Side} side
+ * @returns {number}
+ */
+export function fightingStrength(game, side) {
+    const command = side === game.sideNorth ? game.scenario.commandNorth : game.scenario.commandSouth;
+    let dice = 0;
+    game.foreachUnitOfSide(side, unit => {
+        dice += unit.diceCount * game.unitStrength(unit) / unit.initialStrength;
+    });
+    return dice * Math.sqrt(command);
+}
+
+// a side this much weaker than its opponent has no reason to advance
+const STRENGTH_RATIO_TO_WAIT = 0.8;
+
+/**
+ * Whether a side should go and meet the enemy or let him come: 1 for a side at least as strong
+ * as its opponent, down to 0 for a side that is much weaker, which is better off in its line.
+ * @param {Game} game
+ * @param {Side} side
+ * @returns {number} in [0, 1]
+ */
+export function eagernessToAdvance(game, side) {
+    const theirs = fightingStrength(game, game.opposingSide(side));
+    if (theirs === 0) return 1;
+    const ratio = fightingStrength(game, side) / theirs;
+    return Math.max(0, Math.min(1, (ratio - STRENGTH_RATIO_TO_WAIT) / (1 - STRENGTH_RATIO_TO_WAIT)));
+}
+
+/**
+ * How much of the battle is still maneuver: 1 while no unit has an enemy within 2 hexes, 0 when
+ * every unit has one.  Formation matters most before the lines meet.
+ * @param {Game} game
+ * @returns {number} in [0, 1]
+ */
+export function shareOfUnitsNotEngaged(game) {
+    const units = [];
+    game.foreachUnit((unit, hex) => units.push([unit, hex]));
+    if (units.length === 0) return 1;
+    const free = units.filter(([unit, hex]) =>
+        !units.some(([other, otherHex]) => other.side !== unit.side && hex.distance(otherHex) <= 2));
+    return free.length / units.length;
+}
+
+// the row in the middle of the board: units get nothing for going beyond it
+const MIDDLE_ROW = 4;
+
+/**
+ * How well a side is deployed, compared to its opponent: its units should stay together, and
+ * advance together to the middle of the board if the side is strong enough.  Only supported
+ * units count, those next to two friends, which may ignore a flag: a unit gains nothing by
+ * running ahead alone.
+ * @param {Game} game
+ * @param {Side} ourSide
+ * @param {number} supportValue for each supported unit
+ * @param {Map<Side, number>} advanceValues for each row a supported unit of that side is away from its edge
+ *   of the board, up to the middle.  With 0 the AI sits in its starting line, which is fully supported.
+ * @returns {number}
+ */
+export function scoreFormation(game, ourSide, supportValue, advanceValues) {
+    let score = 0;
+    game.foreachUnit((unit, hex) => {
+        if (!game.isSupported(hex)) return;
+        const rowsFromHome = unit.side === game.sideNorth ? hex.r : 2 * MIDDLE_ROW - hex.r;
+        const value = supportValue + advanceValues.get(unit.side) * Math.min(rowsFromHome, MIDDLE_ROW);
+        score += unit.side === ourSide ? value : -value;
+    });
+    return score;
+}
+
+/**
  * @param {Game} game
  * @param {Side} ourSide
  * @returns {number}

@@ -70,7 +70,7 @@ export class FlagResult {
  * @param {number} flags
  * @param {number} retreatHexesPerFlag
  * @param {number} ignorableFlags
- * @param {Object} retreatPaths as returned by Game.retreatPaths
+ * @param {RetreatPaths} retreatPaths as returned by Game.retreatPaths
  * @returns {FlagResult}
  */
 export function handleFlags(flags, retreatHexesPerFlag, ignorableFlags, retreatPaths) {
@@ -78,7 +78,7 @@ export function handleFlags(flags, retreatHexesPerFlag, ignorableFlags, retreatP
         return FlagResult.NO_EFFECT;
     }
     const maxDistance = retreatPaths.maxDistance;
-    const leaderStops = retreatPaths.leaderStops || [];
+    const leaderStops = retreatPaths.leaderStops;
     const options = [];
     for (let ignored = Math.min(ignorableFlags, flags); ignored >= 0; ignored--) {
         const required = (flags - ignored) * retreatHexesPerFlag;

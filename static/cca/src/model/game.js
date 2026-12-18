@@ -10,6 +10,7 @@ import GameStatus from "./game_status.js";
 import { Graveyard } from "./graveyard.js";
 import { Hand } from "./Hand.js";
 import { randomShuffleArray, seededRandom } from "../lib/random.js";
+import { unitFooting, walk } from "./paths.js";
 import { PlayCardPhase } from "./phases/play_card_phase.js";
 import { Unit } from "./units.js";
 
@@ -37,6 +38,15 @@ export function makeSeededGame(scenario, seed) {
 }
 
 const DEFAULT_PHASES = [new PlayCardPhase()];
+
+/**
+ * Besides these properties, each distance from 0 to the one asked for is a key, with the list
+ * (maybe empty) of the hexes the unit can retreat to at that distance.
+ * @typedef {Object} RetreatPaths
+ * @property {number} maxDistance the longest distance the unit can retreat
+ * @property {[Hex, number][]} leaderStops the hexes with a lone friendly leader where the
+ *   retreat stops, with their distance; empty if there are none
+ */
 
 export class Game {
     board = new Board();
@@ -239,72 +249,34 @@ export class Game {
         return this.graveyard.unitsOf(side);
     }
 
-    /*
-        Return the paths that a unit can retreat along, given a maximum distance.
-        The paths are returned as a map from distance to list of hexes that can be retreated to.
-        If there is no retreat path, the set is empty
-        Examples
-        --------
-        If the unit is at 4,4 and retreats north and can retreat 1 hex, the result is:
-        { 1: [hexOf(4,3), hexOf(5,3)] }
-        If it can retreat 2 hexes, the result is:
-        { 1: [hexOf(4,3), hexOf(5,3)], 2: [hexOf(4,2), hexOf(5,2), hexOf(6,2)] }
+    /**
+     * Where a unit can retreat, given a maximum distance: only towards its own side.
+     *
+     * Example: a unit at 4,4 that retreats north up to 2 hexes, with a lone friendly leader at 4,3:
+     *   { 0: [4,4], 1: [5,3], 2: [5,2 6,2], maxDistance: 2, leaderStops: [[4,3, 1]] }
+     *
+     * @param {Hex} hex
+     * @param {number} maxDistance
+     * @param {Side} side
+     * @returns {RetreatPaths}
      */
     retreatPaths(hex, maxDistance, side) {
-        let neighborFunction;
-        if (side === this.scenario.sideNorth) {
-            neighborFunction = hex => hex.northernNeighbors;
-        } else if (side === this.scenario.sideSouth) {
-            neighborFunction = hex => hex.southernNeighbors;
-        } else {
-            throw new Error(`Invalid side ${side}`);
-        }
-
-        let seed = [hex];
-        let result = {"0": [hex]};
-        let distance = 0;
-        if (!this.board.hasLeaders) {
-            for (let i = 0; i < maxDistance; i++) {
-                seed = this.subtractOccupiedHexes(this.subtractOffMap(Array.from(new Set(seed.flatMap(neighborFunction)))));
-                result[i+1] = seed;
-                if (seed.length > 0) {
-                    distance++;
-                }
-            }
-            result['maxDistance'] = distance;
-            return result;
-        }
-        // With leaders: a lone enemy leader blocks the retreat; a lone friendly leader stops
-        // it, if the unit has no attached leader (then the leader attaches to the unit).
-        // leaderStops lists those hexes with the distance at which they are reached; it is
-        // present only when there are leaders on the board.
-        const hasLeader = this.leaderAt(hex) !== undefined;
-        const leaderStops = [];
-        for (let i = 0; i < maxDistance; i++) {
-            const next = [];
-            for (const h of this.subtractOccupiedHexes(this.subtractOffMap(Array.from(new Set(seed.flatMap(neighborFunction)))))) {
-                const leader = this.leaderAt(h);
-                if (!leader) {
-                    next.push(h);
-                } else if (leader.side === side && !hasLeader && !leaderStops.some(([stop]) => stop === h)) {
-                    leaderStops.push([h, i + 1]);
-                }
-            }
-            seed = next;
-            result[i+1] = seed;
-            if (seed.length > 0) {
-                distance++;
-            }
-        }
-        result['maxDistance'] = distance;
-        result['leaderStops'] = leaderStops;
+        const { openAt, stopsAt } =
+            walk(hex, maxDistance, h => this.homewardNeighbors(h, side), unitFooting(this, side, hex));
+        const result = { maxDistance: 0, leaderStops: [] };
+        openAt.forEach((hexes, distance) => {
+            result[distance] = hexes;
+            if (hexes.length > 0) result.maxDistance = distance;
+            for (const stop of stopsAt[distance]) result.leaderStops.push([stop, distance]);
+        });
+        result[0] = [hex];
         return result;
     }
 
     evasionPaths(hex) {
         const retreatPaths = this.retreatPaths(hex, 2, this.unitAt(hex).side);
         // if the first hex a unit evades to holds a lone friendly leader, the unit stops there
-        const stops = (retreatPaths.leaderStops || []).filter(([, distance]) => distance === 1).map(([h]) => h);
+        const stops = retreatPaths.leaderStops.filter(([, distance]) => distance === 1).map(([h]) => h);
         if (retreatPaths[2].length > 0) {
             return retreatPaths[2].concat(stops);
         }
@@ -438,6 +410,29 @@ export class Game {
         return this.scenario.opposingSide(side);
     }
 
+    /**
+     * The hexes a piece can step back to when it retreats or evades
+     * @param {Hex} hex
+     * @param {Side} side
+     * @returns {Hex[]} the neighbors towards the side's own edge of the map, without those off the map
+     */
+    homewardNeighbors(hex, side) {
+        if (side === this.scenario.sideNorth) return this.subtractOffMap(hex.northernNeighbors);
+        if (side === this.scenario.sideSouth) return this.subtractOffMap(hex.southernNeighbors);
+        throw new Error(`Invalid side ${side}`);
+    }
+
+    /**
+     * Every hex has at least one neighbor towards home, even at the left and right edges of the
+     * map, except those of the last row
+     * @param {Hex} hex
+     * @param {Side} side
+     * @returns {boolean} true if hex is in the last row of the map on the side's own edge
+     */
+    isOnHomeEdge(hex, side) {
+        return this.homewardNeighbors(hex, side).length === 0;
+    }
+
     // ---- delegate to board ----
 
     foreachHex(f) {
@@ -468,16 +463,13 @@ export class Game {
         return this.board.hexOfUnit(unit);
     }
 
+    /** @returns {boolean} true if nobody can shoot through the hex */
+    blocksLineOfSight(hex) {
+        return this.board.blocksLineOfSight(hex);
+    }
+
     subtractOffMap(hexes) {
         return this.board.subtractOffMap(hexes);
-    }
-
-    subtractOccupiedHexes(hexes) {
-        return this.board.subtractOccupiedHexes(hexes);
-    }
-
-    subtractEnemyOccupiedHexes(hexes, mySide) {
-        return this.board.subtractEnemyOccupiedHexes(hexes, mySide);
     }
 
     placeUnit(hex, unit) {
@@ -520,16 +512,6 @@ export class Game {
     /** @returns {boolean} true if there is a leader in hex together with a (friendly) unit */
     isLeaderAttached(hex) {
         return this.board.leaderAt(hex) !== undefined && this.board.unitAt(hex) !== undefined;
-    }
-
-    /** @returns {Leader|undefined} the leader attached to the unit in hex */
-    attachedLeader(hex) {
-        return this.board.unitAt(hex) ? this.board.leaderAt(hex) : undefined;
-    }
-
-    /** @returns {Leader|undefined} the leader alone in hex */
-    loneLeaderAt(hex) {
-        return this.board.unitAt(hex) ? undefined : this.board.leaderAt(hex);
     }
 
     /** The leader is eliminated: a victory banner for the opponent */
@@ -646,27 +628,6 @@ export class Game {
         this.movementTrails.push(new MovementTrail(hexTo, hexFrom));
     }
 
-    // Return the total number of strength points removed from the units of the given side.
-    // It only counts the units on the board; units in graveyard are not counted
-    inflictedDamage(side) {
-        return this.board.unitsOfSide(side).reduce((acc, unit) => acc + this.inflictedDamageOnUnit(unit), 0);
-    }
-
-    inflictedDamageOnUnit(unit) {
-        return unit.initialStrength - this.unitStrength(unit);
-    }
-
-    // Return a string that can be used to compare two states for "equivalence"
-    // when evaluating chance nodes
-    makeKey() {
-        const result = [
-            Array.from(this.unitStrengths.values()),
-            this.graveyard.units,
-            this.graveyard.leaders,
-        ];
-        return result.toString();
-    }
-
     unitHasMoved(currentHex) {
         return this.movementTrails.some(trail => trail.to === currentHex);
     }
@@ -687,7 +648,7 @@ export class Game {
         if (!unit) {
             throw new Error(`No unit at ${hex}`);
         }
-        if (unit.isElephant) {
+        if (!unit.canBeSupported) {
             return false;
         }
         let supportingUnits = 0;

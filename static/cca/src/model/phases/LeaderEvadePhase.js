@@ -1,5 +1,6 @@
 import { Hex } from "../../lib/hexlib.js";
 import { makeLeaderCannotEvadeCommand, makeLeaderEvadeCommand } from "../commands/leader_evade_command.js";
+import { leaderFooting, OPEN } from "../paths.js";
 import { Side } from "../side.js";
 import { Phase } from "./Phase.js";
 
@@ -24,11 +25,8 @@ export class LeaderEvadePhase extends Phase {
 
     validCommands(game) {
         const leader = game.leaderAt(this.fromHex);
-        const isFree = hex => {
-            const unit = game.unitAt(hex);
-            return !game.leaderAt(hex) && (!unit || unit.side === leader.side);
-        };
-        let toHexes = this.toHexes.filter(isFree);
+        const footing = leaderFooting(game, leader.side);
+        let toHexes = this.toHexes.filter(hex => footing(hex) === OPEN);
         if (toHexes.length === 0) {
             toHexes = leader.evadeDestinations(this.fromHex, game).hexes;
         }

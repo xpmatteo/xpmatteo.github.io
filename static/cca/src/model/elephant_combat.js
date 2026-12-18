@@ -1,8 +1,8 @@
 /*
-    The elephant rules that act on other pieces (rules, Elephant Combat and Elephant Retreat):
+    The elephant rules that act on other pieces (rules, Elephant Combat and Elephant Retreat).
+    The elephant's rules of combat itself, such as the sword re-roll and frightened units, are
+    combat hooks of the Elephant class in units.js.
 
-    - Sword re-roll: each die of an elephant that scores a sword hit in close combat is rolled
-      again, while it keeps rolling swords; hits and retreats are applied after the re-rolls.
     - Rampage: an elephant that must retreat (and survives its hits) first rolls 2 dice for
       every adjacent hex with a unit or a lone leader, friend or foe: a unit loses one block for
       each die of its type symbol; a helmet kills a lone leader, who otherwise evades.
@@ -10,29 +10,9 @@
       the elephant stops and loses no blocks: each unit in the way loses one block for each hex
       the elephant could not retreat, and an enemy leader in the way is removed (a banner).
 */
-import { RESULT_LEADER, RESULT_SWORDS } from "./dice.js";
+import { RESULT_LEADER } from "./dice.js";
 import { BlockedRetreatEvent, LeaderKilledEvent, RampageEvent, RetreatLossEvent, UnitKilledEvent } from "./events.js";
 import { checkLeaderOfDamagedUnit, handleLeaderOfEliminatedUnit, startLeaderEvade } from "./leader_combat.js";
-
-/**
- * Rolls the dice of an elephant in close combat, re-rolling the swords
- * @param {Game} game
- * @param {number} diceCount
- * @returns {{diceResults: DiceResult[], rerollRounds: number[]}} all the dice, the re-rolls at
- *   the end, and how many dice each round of re-rolls rolled
- */
-export function rollWithSwordRerolls(game, diceCount) {
-    const diceResults = game.roll(diceCount);
-    const rerollRounds = [];
-    let swords = diceResults.filter(r => r === RESULT_SWORDS).length;
-    while (swords > 0) {
-        const again = game.roll(swords);
-        diceResults.push(...again);
-        rerollRounds.push(again.length);
-        swords = again.filter(r => r === RESULT_SWORDS).length;
-    }
-    return { diceResults, rerollRounds };
-}
 
 /**
  * The elephant in elephantHex rampages over the units and lone leaders next to it, in the
@@ -108,7 +88,7 @@ function damageUnit(game, unit, hex, damage) {
  */
 export function elephantRetreatDestinations(game, elephantHex, distance, side) {
     const paths = game.retreatPaths(elephantHex, distance, side);
-    const stops = (paths.leaderStops || []).map(([hex]) => ({ hex, blocked: 0 }));
+    const stops = paths.leaderStops.map(([hex]) => ({ hex, blocked: 0 }));
     if (paths.maxDistance === distance) {
         return paths[distance].map(hex => ({ hex, blocked: 0 })).concat(stops);
     }
@@ -134,8 +114,7 @@ export function elephantRetreatDestinations(game, elephantHex, distance, side) {
  */
 export function blockRetreat(game, elephantHex, blocked, beforeLeaderEvades = () => {}) {
     const elephant = game.unitAt(elephantHex);
-    const back = elephant.side === game.scenario.sideNorth ? elephantHex.northernNeighbors : elephantHex.southernNeighbors;
-    const blockers = game.subtractOffMap(back).filter(hex => {
+    const blockers = game.homewardNeighbors(elephantHex, elephant.side).filter(hex => {
         if (game.unitAt(hex)) return true;
         const leader = game.leaderAt(hex);
         return leader !== undefined && leader.side !== elephant.side;

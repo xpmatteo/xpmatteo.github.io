@@ -1,3 +1,5 @@
+import { destinations, leaderFooting, walk } from "./paths.js";
+
 /*
     A leader is not a unit.  It is either attached to a friendly unit (it shares the unit's hex)
     or alone in a hex.  Leaders live in a layer of the board separate from the units, so that
@@ -36,28 +38,7 @@ export class Leader {
      * @returns {Hex[]}
      */
     validDestinations(fromHex, game) {
-        const isPassable = hex => {
-            const unit = game.unitAt(hex);
-            if (unit && unit.side !== this.side) return false;
-            const leader = game.leaderAt(hex);
-            return !leader || leader.side === this.side;
-        };
-        const visited = new Set([fromHex]);
-        const result = [];
-        let seed = [fromHex];
-        for (let i = 0; i < this.movement; i++) {
-            const newSeed = [];
-            for (const hex of seed) {
-                for (const next of game.neighbors(hex)) {
-                    if (visited.has(next) || !isPassable(next)) continue;
-                    visited.add(next);
-                    newSeed.push(next);
-                    if (!game.leaderAt(next)) result.push(next);
-                }
-            }
-            seed = newSeed;
-        }
-        return result;
+        return destinations(walk(fromHex, this.movement, hex => game.neighbors(hex), leaderFooting(game, this.side)));
     }
 
     /**
@@ -69,32 +50,14 @@ export class Leader {
      * @returns {{hexes: Hex[], canLeaveMap: boolean}} canLeaveMap: a path leads off the map on his own side
      */
     evadeDestinations(fromHex, game) {
-        const back = this.side === game.scenario.sideNorth ?
-            hex => hex.northernNeighbors : hex => hex.southernNeighbors;
-        const isPassable = hex => {
-            const unit = game.unitAt(hex);
-            if (unit && unit.side !== this.side) return false;
-            const leader = game.leaderAt(hex);
-            return !leader || leader.side === this.side;
-        };
-        const result = new Set();
         let canLeaveMap = false;
-        let seed = [fromHex];
-        for (let i = 0; i < this.evadeHexes; i++) {
-            const newSeed = new Set();
-            for (const hex of seed) {
-                for (const next of back(hex)) {
-                    if (game.subtractOffMap([next]).length === 0) {
-                        canLeaveMap = true;
-                    } else if (isPassable(next)) {
-                        newSeed.add(next);
-                        if (!game.leaderAt(next)) result.add(next);
-                    }
-                }
-            }
-            seed = Array.from(newSeed);
-        }
-        return { hexes: Array.from(result), canLeaveMap };
+        // the walk asks for the neighbors of each hex from which the leader can still take a step
+        const neighbors = hex => {
+            canLeaveMap ||= game.isOnHomeEdge(hex, this.side);
+            return game.homewardNeighbors(hex, this.side);
+        };
+        const hexes = destinations(walk(fromHex, this.evadeHexes, neighbors, leaderFooting(game, this.side)));
+        return { hexes, canLeaveMap };
     }
 
     toJSON() {

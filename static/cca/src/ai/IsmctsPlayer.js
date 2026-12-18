@@ -1,7 +1,8 @@
 import { GreedyPlayer } from "./greedy_player.js";
 import { IsmctsNode } from "./IsmctsNode.js";
 import { makePlans, offersMoves, PlanCommand } from "./movement_plans.js";
-import { scoreMcts } from "./score.js";
+import { eagernessToAdvance, scoreFormation, scoreMcts, shareOfUnitsNotEngaged } from "./score.js";
+import { withoutWastedCards } from "./wasted_cards.js";
 
 /**
  * @typedef {Object} SearchSummary
@@ -37,6 +38,13 @@ export class IsmctsPlayer {
         rolloutLength: 20,
         /** material score that maps to a reward of tanh(1) ~ 0.76 */
         evaluationScale: 300,
+        /** material score of each supported unit (a lost block is 10): see scoreFormation */
+        supportValue: 5,
+        /** material score of each row a unit advances, up to the middle of the board; less for
+         *  the weaker side: see eagernessToAdvance */
+        advanceValue: 5,
+        /** the formation counts less as the two lines meet: see shareOfUnitsNotEngaged */
+        formationFades: false,
         /** a follow-up command is returned in the same decision only if visited this often */
         minChainVisits: 50,
         /** in movement phases, choose among whole-group plans instead of single moves */
@@ -48,6 +56,8 @@ export class IsmctsPlayer {
         /** probability that a plan > 0 deviates from the heuristic for each unit;
          *  0.6 won 62/100 against greedy on twoOnTwoMelee, against 44/100 without plans */
         planDeviation: 0.6,
+        /** plans do not move a unit away from the enemy without a reason: see mayFallBack */
+        holdGround: true,
         /** if set, a search also stops after this many milliseconds */
         timeLimitMs: undefined,
         /** decideMoveAsync yields to the event loop after searching this long */
@@ -66,7 +76,7 @@ export class IsmctsPlayer {
     constructor(args = {}) {
         this.args = Object.assign({}, IsmctsPlayer.DEFAULTS, args);
         this.greedy = new GreedyPlayer();
-        this.plans = makePlans(this.args.maxPlans, this.args.planDeviation);
+        this.plans = makePlans(this.args.maxPlans, this.args.planDeviation, this.args.holdGround);
     }
 
     /**
@@ -77,7 +87,7 @@ export class IsmctsPlayer {
      * @returns {Command[]}
      */
     candidateCommands(game, node) {
-        const commands = game.validCommands();
+        const commands = withoutWastedCards(game, game.validCommands());
         if (!this.args.usePlans || !offersMoves(game, commands)) {
             return commands;
         }
@@ -118,12 +128,13 @@ export class IsmctsPlayer {
         const deadline = this.#deadline(startTime);
         const iterations = this.#iterationsFor(game);
         const observer = game.currentSide;
+        const formationValues = this.#formationValues(game);
         const root = new IsmctsNode();
         let done = 0;
         while (done < iterations && Date.now() < deadline) {
             const sliceEnd = Math.min(deadline, Date.now() + this.args.sliceMs);
             while (done < iterations && Date.now() < sliceEnd) {
-                this.iterate(game.determinize(observer), root, observer);
+                this.iterate(game.determinize(observer), root, observer, formationValues);
                 done++;
             }
             await new Promise(resolve => setTimeout(resolve, 0));
@@ -138,14 +149,30 @@ export class IsmctsPlayer {
      */
     search(game, iterations = this.args.iterations) {
         const observer = game.currentSide;
+        const formationValues = this.#formationValues(game);
         const root = new IsmctsNode();
         const deadline = this.#deadline(Date.now());
         for (let i = 0; i < iterations; i++) {
-            this.iterate(game.determinize(observer), root, observer);
+            this.iterate(game.determinize(observer), root, observer, formationValues);
             // checking the clock is cheap compared to an iteration, but do it every few anyway
             if (i % 16 === 15 && Date.now() >= deadline) break;
         }
         return root;
+    }
+
+    /**
+     * Judged once, on the real position: a kill imagined by the search must not change the plan
+     * @param {Game} game
+     * @returns {{support: number, advance: Map<Side, number>}} see scoreFormation
+     */
+    #formationValues(game) {
+        const weight = this.args.formationFades ? shareOfUnitsNotEngaged(game) : 1;
+        const sides = [game.currentSide, game.opposingSide(game.currentSide)];
+        return {
+            support: this.args.supportValue * weight,
+            advance: new Map(sides.map(side =>
+                [side, this.args.advanceValue * weight * eagernessToAdvance(game, side)])),
+        };
     }
 
     #iterationsFor(game) {
@@ -205,8 +232,9 @@ export class IsmctsPlayer {
      * @param {Game} game a determinization, which will be modified
      * @param {IsmctsNode} root
      * @param {Side} observer
+     * @param {{support: number, advance: Map<Side, number>}} formationValues see scoreFormation
      */
-    iterate(game, root, observer) {
+    iterate(game, root, observer, formationValues) {
         let node = root;
         while (!game.isTerminal()) {
             const side = game.currentSide;
@@ -215,8 +243,10 @@ export class IsmctsPlayer {
             node = child;
             if (isNew) break;
         }
+        // before the rollout, whose random moves break any formation
+        const formation = scoreFormation(game, observer, formationValues.support, formationValues.advance);
         this.rollout(game);
-        node.backPropagate(this.evaluate(game, observer), observer);
+        node.backPropagate(this.evaluate(game, observer, formation), observer);
     }
 
     /** @param {Game} game */
@@ -237,13 +267,14 @@ export class IsmctsPlayer {
     /**
      * @param {Game} game
      * @param {Side} side
+     * @param {number} formation score to add for the formation of the two sides
      * @returns {number} the reward for side, in [-1, 1]
      */
-    evaluate(game, side) {
+    evaluate(game, side, formation = 0) {
         if (game.isTerminal()) {
             return game.gameStatus.side === side ? 1 : -1;
         }
-        return Math.tanh(scoreMcts(game, side) / this.args.evaluationScale);
+        return Math.tanh((scoreMcts(game, side) + formation) / this.args.evaluationScale);
     }
 
     /**
@@ -281,6 +312,6 @@ export class IsmctsPlayer {
     toString() {
         const a = this.args;
         const plans = a.usePlans ? `plans=${a.wideningC}*n^${a.wideningAlpha} dev=${a.planDeviation}` : "no plans";
-        return `IsmctsPlayer(${a.iterations}, c=${a.explorationFactor}, rollout=${a.rollout}/${a.rolloutLength}, ${plans}${a.note ? ", " + a.note : ""})`;
+        return `IsmctsPlayer(${a.iterations}, c=${a.explorationFactor}, rollout=${a.rollout}/${a.rolloutLength}, formation=${a.supportValue}/${a.advanceValue}, ${plans}${a.note ? ", " + a.note : ""})`;
     }
 }

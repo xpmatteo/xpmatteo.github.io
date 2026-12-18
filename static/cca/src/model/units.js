@@ -1,6 +1,63 @@
 import { Hex, hasLineOfSight } from "../lib/hexlib.js";
 import * as dice from "./dice.js";
 import { DiceResult, RESULT_LIGHT } from "./dice.js";
+import { destinations, unitFooting, walk } from "./paths.js";
+
+/**
+ * One unit attacking another, as the combat rules see it: what the units' combat hooks are
+ * told.  The hooks may read any field, so that a new rule (of a unit, and later of terrain)
+ * needs no new parameter.
+ * @typedef {Object} Combat
+ * @property {Game} game
+ * @property {Unit} attacker
+ * @property {Hex} attackerHex
+ * @property {Unit} defender
+ * @property {Hex} defenderHex
+ * @property {boolean} isCloseCombat
+ * @property {boolean} swordsHit true if the swords rolled score hits against the defender
+ */
+
+/**
+ * Frightened units (rules, Elephant Combat): in close combat an elephant frightens the
+ * cavalry or chariot it battles, whoever attacks.  The frightened unit retreats one more hex
+ * for each flag; the elephant ignores one red square hit and one flag rolled by it.
+ * @param {Combat} combat
+ * @returns {Unit|undefined} the frightened unit of the combat, if any
+ */
+export function frightenedUnit(combat) {
+    if (!combat.isCloseCombat) {
+        return undefined;
+    }
+    const frightens = (unit, other) => unit.frightensMounted && other.isMountedUnit() && !other.frightensMounted;
+    if (frightens(combat.attacker, combat.defender)) {
+        return combat.defender;
+    }
+    if (frightens(combat.defender, combat.attacker)) {
+        return combat.attacker;
+    }
+    return undefined;
+}
+
+/**
+ * Rolls the dice, then rolls again each sword, while it keeps rolling swords (an elephant in
+ * close combat, rules, Elephant Combat)
+ * @param {Game} game
+ * @param {number} diceCount
+ * @returns {{diceResults: DiceResult[], rerollRounds: number[]}} all the dice, the re-rolls at
+ *   the end, and how many dice each round of re-rolls rolled
+ */
+export function rollWithSwordRerolls(game, diceCount) {
+    const diceResults = game.roll(diceCount);
+    const rerollRounds = [];
+    let swords = diceResults.filter(r => r === dice.RESULT_SWORDS).length;
+    while (swords > 0) {
+        const again = game.roll(swords);
+        diceResults.push(...again);
+        rerollRounds.push(again.length);
+        swords = again.filter(r => r === dice.RESULT_SWORDS).length;
+    }
+    return { diceResults, rerollRounds };
+}
 
 export class Unit {
     /** @type {DiceResult} */
@@ -78,6 +135,17 @@ export class Unit {
     }
 
     /**
+     * @param {Hex} hex where the unit is
+     * @param {Game} game
+     * @returns {boolean} true if the unit can charge, and moved this turn further than its normal
+     *   movement: its close combat is then compulsory.  With Double Time this holds for warriors
+     *   after 2 hexes as well as 3 (rules, Double Time)
+     */
+    hasCharged(hex, game) {
+        return this.chargeMovement > 0 && game.unitDistanceMoved(hex) > this.movement;
+    }
+
+    /**
      * A unit that charged may battle: the charge adds to the distance it may move and battle
      * @param {Game} game
      * @returns {number} the maximum number of hexes the unit may have moved this turn and still battle
@@ -98,78 +166,27 @@ export class Unit {
             game.unitDistanceMoved(fromHex) > this.battleMovementAllowance(game);
     }
 
-    validDestinations(fromHex, game) {
-        const allowance = this.movementAllowance(game);
-        if (game.currentCard && game.currentCard.allowsLightFootMovementThroughFriendlies && this.isLightFootUnit) {
-            return this.__validDestinationsPassingThroughFriendlies(fromHex, game, allowance);
-        }
-        const destinations = this.__validDestinations(fromHex, game, allowance);
-        const charge = this.chargeAllowance(game);
-        if (charge === 0) {
-            return destinations;
-        }
-        const chargeDestinations = this.__validDestinations(fromHex, game, allowance + charge)
-            .filter(hex => !destinations.includes(hex) && this.hasAdjacentEnemies(hex, game));
-        return destinations.concat(chargeDestinations);
-    }
-
-    /*
-        Leaders: a unit may not move onto or through an enemy lone leader.  It may move onto
-        a friendly lone leader, if it has no leader of its own, but it must stop there.
-     */
-    __validDestinations(fromHex, game, allowance = this.movement) {
-        const hasLeader = game.leaderAt(fromHex) !== undefined;
-        let seed = new Set([fromHex]);
-        let result = new Set();
-        for (let i = 0; i < allowance; i++) {
-            let newSeed = new Set();
-            seed.forEach(hex => {
-                for (const next of game.neighbors(hex)) {
-                    if (game.unitAt(next)) continue;
-                    const leader = game.leaderAt(next);
-                    if (leader) {
-                        if (leader.side === this.side && !hasLeader) result.add(next);
-                        continue;
-                    }
-                    newSeed.add(next);
-                }
-            });
-            newSeed.forEach(hex => result.add(hex));
-            seed = newSeed;
-        }
-        return Array.from(result);
-    }
-
     /**
+     * Where the unit may move: within its allowance, and by charging to a hex adjacent to an
+     * enemy unit.
      * @param {Hex} fromHex
      * @param {Game} game
-     * @param {number} allowance
-     * @returns {any[]}
-     * @private
+     * @returns {Hex[]}
      */
-    __validDestinationsPassingThroughFriendlies(fromHex, game, allowance = this.movement) {
-        const hasLeader = game.leaderAt(fromHex) !== undefined;
-        let seed = [fromHex];
-        let result = new Set();
-        for (let i = 0; i < allowance; i++) {
-            let newSeed = [];
-            seed.forEach(hex => {
-                for (const next of game.neighbors(hex)) {
-                    const unit = game.unitAt(next);
-                    if (unit && unit.side !== this.side) continue;
-                    const leader = game.leaderAt(next);
-                    if (leader && !unit) {
-                        // a lone leader: stop on a friendly one, never pass an enemy one
-                        if (leader.side === this.side && !hasLeader) result.add(next);
-                        continue;
-                    }
-                    newSeed.push(next);
-                    if (!unit) result.add(next);
-                }
-            });
-            seed = newSeed;
+    validDestinations(fromHex, game) {
+        const allowance = this.movementAllowance(game);
+        const neighbors = hex => game.neighbors(hex);
+        if (game.currentCard && game.currentCard.allowsLightFootMovementThroughFriendlies && this.isLightFootUnit) {
+            return destinations(walk(fromHex, allowance, neighbors, unitFooting(game, this.side, fromHex, true)));
         }
-        return Array.from(result);
+        const charge = this.chargeAllowance(game);
+        const walked = walk(fromHex, allowance + charge, neighbors, unitFooting(game, this.side, fromHex));
+        if (charge === 0) {
+            return destinations(walked);
+        }
+        const chargeDestinations = destinations(walked, allowance + 1)
+            .filter(hex => this.hasAdjacentEnemies(hex, game));
+        return destinations(walked, 1, allowance).concat(chargeDestinations);
     }
 
     /**
@@ -207,7 +224,7 @@ export class Unit {
             return [];
         }
         let targets = [];
-        const isBlocked = hex => board.unitAt(hex) || board.leaderAt(hex);
+        const isBlocked = hex => board.blocksLineOfSight(hex);
         board.foreachUnit((otherUnit, toHex) => {
             if (otherUnit.side !== this.side) {
                 const distance = fromHex.distance(toHex);
@@ -250,7 +267,7 @@ export class Unit {
             return [];
         }
         const targets = [];
-        const isBlocked = hex => game.unitAt(hex) || game.leaderAt(hex);
+        const isBlocked = hex => game.blocksLineOfSight(hex);
         game.foreachLeader((leader, toHex) => {
             if (leader.side !== this.side && !game.unitAt(toHex)) {
                 const distance = fromHex.distance(toHex);
@@ -295,13 +312,69 @@ export class Unit {
         return this.diceCount;
     }
 
+    /*
+     * The combat hooks: the shared combat code (AbstractCombatCommand.simpleAttack) asks the
+     * units for their special rules here.  An override that adds to a rule should add to
+     * super's answer, so that the rules of the base class still apply.
+     */
+
     /**
-     * @param {Game} game
+     * Rolls the unit's dice in close combat, as the attacker
+     * @param {Combat} combat
+     * @param {number} diceCount
+     * @returns {{diceResults: DiceResult[], rerollRounds: number[]}} the dice, and how many dice
+     *   each round of re-rolls rolled
+     */
+    rollCloseCombat(combat, diceCount) {
+        return { diceResults: combat.game.roll(diceCount), rerollRounds: [] };
+    }
+
+    /**
+     * Decides Combat.swordsHit, together with the attacker's weight
+     * @param {Unit} attackingUnit
+     * @returns {boolean} true if the swords rolled against the unit may score hits
+     */
+    takesSwordHits(attackingUnit) {
+        return true;
+    }
+
+    /**
+     * @param {Combat} combat the unit is the defender
+     * @param {DiceResult[]} diceResults
+     * @returns {number} the hits rolled against the unit that it ignores
+     */
+    ignoredHits(combat, diceResults) {
+        return 0;
+    }
+
+    /**
+     * @param {Combat} combat the unit is the defender
      * @returns {number} the flags rolled against the unit that it may ignore by itself, without
      *   support or leaders
      */
-    ignorableFlags(game) {
+    ignorableFlags(combat) {
         return 0;
+    }
+
+    /**
+     * @param {Combat} combat the unit is the defender
+     * @returns {number} the hexes the unit retreats for each flag it does not ignore
+     */
+    retreatHexesPerFlag(combat) {
+        return this.retreatHexes + (frightenedUnit(combat) === this ? 1 : 0);
+    }
+
+    /**
+     * @returns {boolean} true for units that do not retreat after combat, but rampage and then
+     *   take an Elephant Retreat (see elephant_combat.js)
+     */
+    get rampagesOnRetreat() {
+        return false;
+    }
+
+    /** @returns {boolean} false for units that adjacent friends never support (elephants) */
+    get canBeSupported() {
+        return true;
     }
 
     /**
@@ -312,14 +385,9 @@ export class Unit {
         return this.diceCount;
     }
 
-    /** @returns {boolean} true for elephants, that follow many special rules */
-    get isElephant() {
+    /** @returns {boolean} true for units that frighten cavalry and chariots: see frightenedUnit */
+    get frightensMounted() {
         return false;
-    }
-
-    /** @returns {boolean} true for the units that elephants frighten: cavalry and chariots */
-    get isCavalryOrChariot() {
-        return this.isMountedUnit();
     }
 
     /** @returns {boolean} false for the units that Rally cannot restore (elephants and chariots) */
@@ -367,7 +435,7 @@ export class HeavyCavalry extends Unit {
     }
 
     canEvade(attackingUnit) {
-        return attackingUnit.isFootUnit() || attackingUnit.isElephant;
+        return attackingUnit.isFootUnit() || attackingUnit instanceof Elephant;
     }
 }
 
@@ -432,7 +500,7 @@ export class HeavyChariot extends Unit {
     }
 
     canEvade(attackingUnit) {
-        return attackingUnit.isFootUnit() || attackingUnit.isElephant;
+        return attackingUnit.isFootUnit() || attackingUnit instanceof Elephant;
     }
 }
 
@@ -466,12 +534,36 @@ export class Elephant extends Unit {
         return 3;
     }
 
-    get isElephant() {
+    /** The elephant re-rolls the swords that hit */
+    rollCloseCombat(combat, diceCount) {
+        return combat.swordsHit ? rollWithSwordRerolls(combat.game, diceCount) : super.rollCloseCombat(combat, diceCount);
+    }
+
+    takesSwordHits(attackingUnit) {
+        return false;
+    }
+
+    /** The elephant ignores one red square hit rolled by the unit it frightens */
+    ignoredHits(combat, diceResults) {
+        const frightened = frightenedUnit(combat) === combat.attacker && diceResults.includes(dice.RESULT_HEAVY);
+        return super.ignoredHits(combat, diceResults) + (frightened ? 1 : 0);
+    }
+
+    /** The elephant may ignore one flag rolled by the unit it frightens (it always does) */
+    ignorableFlags(combat) {
+        return super.ignorableFlags(combat) + (frightenedUnit(combat) === combat.attacker ? 1 : 0);
+    }
+
+    get rampagesOnRetreat() {
         return true;
     }
 
-    get isCavalryOrChariot() {
+    get canBeSupported() {
         return false;
+    }
+
+    get frightensMounted() {
+        return true;
     }
 
     get canBeRallied() {
@@ -591,8 +683,8 @@ export class LightBowsInfantry extends Unit {
 
 /*
     Warriors: medium foot for ordering and taking hits.  They move 1 hex and battle, or charge:
-    move 2 hexes to a hex adjacent to an enemy unit, and then close combat is compulsory (that
-    is how every battle works here: the battle phase ends only when no unit can battle).
+    move 2 hexes to a hex adjacent to an enemy unit, and then close combat is compulsory
+    (see BattlePhase).
     At full strength they roll 1 more die in close combat and may ignore one flag; they lose
     these bonuses with their first block, but only from the next combat: what counts is the
     strength at the start of the combat (Game.strengthAtCombatStart).
@@ -635,7 +727,7 @@ export class WarriorInfantry extends Unit {
         return 3;
     }
 
-    ignorableFlags(game) {
-        return this.#startedCombatAtFullStrength(game) ? 1 : 0;
+    ignorableFlags(combat) {
+        return super.ignorableFlags(combat) + (this.#startedCombatAtFullStrength(combat.game) ? 1 : 0);
     }
 }

@@ -107,8 +107,8 @@ export class AbstractCloseCombatCommand extends AbstractCombatCommand {
         return true;
     }
 
-    /** Light units score no hits with swords; elephants ignore sword hits */
+    /** Light units score no hits with swords, and some units (elephants) ignore sword hits */
     doesSwordsResultInflictDamage(attackingUnit, defendingUnit) {
-        return attackingUnit.weight !== RESULT_LIGHT && !defendingUnit.isElephant;
+        return attackingUnit.weight !== RESULT_LIGHT && defendingUnit.takesSwordHits(attackingUnit);
     }
 }

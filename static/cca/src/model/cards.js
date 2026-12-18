@@ -634,7 +634,7 @@ function eligibleIfFoot(unit, game) {
     Each ordered unit may move two hexes and still close combat; light foot units gain no
     movement (they already move two), but auxilia may now battle after moving two.
     Warriors may move 2 hexes, or charge 3 (the default charge allowance adds one hex to the
-    two), and must then close combat, like any unit that can (see BattlePhase).
+    two), and must then close combat, if next to an enemy (see BattlePhase).
     Not implemented, as we do not have them yet: war machines gain nothing.
  */
 class DoubleTimeCard extends Card {

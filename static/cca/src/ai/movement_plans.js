@@ -15,7 +15,8 @@
  *  - plan 0 moves each unit to the hex with the best attack proximity score, staying put
  *    when no destination scores better than the current hex;
  *  - plan i > 0 does the same, but for each unit it chooses a random option (staying put
- *    included) with probability `deviation`, using a random generator seeded with i.
+ *    included) with probability `deviation`, using a random generator seeded with i.  A
+ *    unit moves away from the enemy only if it has a reason to: see mayFallBack.
  *
  * Units are moved one after the other on the live game, most constrained first, so a
  * unit's options take into account where the previous units went.
@@ -89,13 +90,46 @@ function bestLeaderMove(game, fromHex, moves) {
 }
 
 /**
+ * @param {Game} game
+ * @param {Unit} unit
+ * @param {Hex} hex
+ * @returns {number} the distance to the nearest enemy unit; Infinity if there is none
+ */
+function distanceToEnemy(game, unit, hex) {
+    let nearest = Infinity;
+    game.foreachUnit((other, otherHex) => {
+        if (other.side !== unit.side) nearest = Math.min(nearest, hex.distance(otherHex));
+    });
+    return nearest;
+}
+
+/**
+ * A unit has a reason to move away from the enemy if it has lost blocks, or if an enemy unit
+ * could move next to it in one turn.  Otherwise it only loses time and breaks the line.
+ * @param {Game} game
+ * @param {Unit} unit
+ * @param {Hex} hex where the unit is
+ * @returns {boolean}
+ */
+export function mayFallBack(game, unit, hex) {
+    if (game.unitStrength(unit) < unit.initialStrength) return true;
+    let threatened = false;
+    game.foreachUnit((other, otherHex) => {
+        if (other.side !== unit.side &&
+            hex.distance(otherHex) <= other.movement + other.chargeMovement + 1) threatened = true;
+    });
+    return threatened;
+}
+
+/**
  * Plays plan `index` on the game, one move at a time, then ends the phase.
  * @param {Game} game
  * @param {number} index
  * @param {number} deviation
+ * @param {boolean} holdGround units do not fall back without a reason
  * @returns {MoveCommand[]} the moves that were played
  */
-export function playPlan(game, index, deviation) {
+export function playPlan(game, index, deviation, holdGround = true) {
     // the multiplier spreads the seeds of neighboring plans apart
     const random = seededRandom(index * 0x9E3779B1);
     const phase = game.currentPhase;
@@ -118,8 +152,13 @@ export function playPlan(game, index, deviation) {
         if (moves.length === 0) continue;
         let move = null; // null means: stay
         if (index > 0 && random() < deviation) {
-            const choice = Math.floor(random() * (moves.length + 1));
-            move = choice < moves.length ? moves[choice] : null;
+            let options = moves;
+            if (holdGround && !mayFallBack(game, unit, fromHex)) {
+                const distance = distanceToEnemy(game, unit, fromHex);
+                options = moves.filter(m => distanceToEnemy(game, unit, m.toHex) <= distance);
+            }
+            const choice = Math.floor(random() * (options.length + 1));
+            move = choice < options.length ? options[choice] : null;
         } else {
             let bestScore = attackProximityScoreForHex(game, unit, fromHex);
             for (const candidate of moves) {
@@ -167,11 +206,13 @@ export class PlanCommand extends Command {
     /**
      * @param {number} index
      * @param {number} deviation
+     * @param {boolean} holdGround
      */
-    constructor(index, deviation) {
+    constructor(index, deviation, holdGround = true) {
         super();
         this.index = index;
         this.deviation = deviation;
+        this.holdGround = holdGround;
     }
 
     toString() {
@@ -179,7 +220,7 @@ export class PlanCommand extends Command {
     }
 
     play(game) {
-        playPlan(game, this.index, this.deviation);
+        playPlan(game, this.index, this.deviation, this.holdGround);
         return [];
     }
 
@@ -193,19 +234,20 @@ export class PlanCommand extends Command {
      * @returns {MacroCommand}
      */
     toMacroCommand(game) {
-        return new MacroCommand(playPlan(game.clone(), this.index, this.deviation));
+        return new MacroCommand(playPlan(game.clone(), this.index, this.deviation, this.holdGround));
     }
 }
 
 /**
  * @param {number} count
  * @param {number} deviation
+ * @param {boolean} [holdGround]
  * @returns {PlanCommand[]}
  */
-export function makePlans(count, deviation) {
+export function makePlans(count, deviation, holdGround = true) {
     const plans = [];
     for (let i = 0; i < count; i++) {
-        plans.push(new PlanCommand(i, deviation));
+        plans.push(new PlanCommand(i, deviation, holdGround));
     }
     return plans;
 }

@@ -20,11 +20,8 @@ export function drawUnit(graphics, pixelCoordinate, unit, unitStrength, isSelect
 
     const size = graphics.drawImageCentered(pieceImageUrl(unit), pixelCoordinate);
 
-    let shift = 2;
-    const pixelStrength = pixelCoordinate.add(new Point(size.x/2 - 30, size.y / 2 - 10));
-    const pixelStrengthShadow = pixelStrength.add(new Point(-shift, shift));
-    graphics.writeText(displayStrength(), pixelStrengthShadow, "20pt Arial", "white");
-    graphics.writeText(displayStrength(), pixelStrength, "16pt Arial", "black");
+    const pixelStrength = pixelCoordinate.add(new Point(size.x / 2 - 16, size.y / 2 - 16));
+    graphics.writeTextInCircle(displayStrength(), pixelStrength, 14, "bold 18pt Arial");
 
     const pixelAcronym = pixelCoordinate.add(new Point(- size.x / 2 + 6, - size.y / 2 + 32));
     graphics.writeText(unit.acronym, pixelAcronym, "14pt Arial", "black");
@@ -208,7 +205,8 @@ export function drawBoard(graphics, game, now) {
  * A picture of the board, off the page, with the attacks already animated
  * @param {InteractiveGame} game
  * @param {number} width the width of the picture; the map is scaled to it
- * @returns {string} a data URL of a JPEG image
+ * @returns {string|null} a data URL of a JPEG image; null when the page was opened from a file, as in
+ *   the zip of script/package.sh: there the browser does not let a page read back its images
  */
 export function boardPicture(game, width = 1200) {
     const full = document.createElement("canvas");
@@ -219,6 +217,11 @@ export function boardPicture(game, width = 1200) {
     small.width = width;
     small.height = Math.round(MAP_HEIGHT * width / MAP_WIDTH);
     small.getContext("2d").drawImage(full, 0, 0, small.width, small.height);
-    return small.toDataURL("image/jpeg", 0.85);
+    try {
+        return small.toDataURL("image/jpeg", 0.85);
+    } catch (error) {
+        if (error.name === "SecurityError") return null;
+        throw error;
+    }
 }
 

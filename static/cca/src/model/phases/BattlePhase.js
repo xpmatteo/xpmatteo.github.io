@@ -35,8 +35,15 @@ export class BattlePhase extends Phase {
         super("battle");
     }
 
+    /**
+     * Battles are optional, so the phase can end at any time, except that the close combat of
+     * a unit that charged is compulsory (rules, Warrior infantry)
+     * @param {Game} game
+     * @returns {Command[]}
+     */
     validCommands(game) {
         let commands = [];
+        let mustBattle = false;
         game.foreachUnit((attackingUnit, attackingHex) => {
             if (!game.isOrdered(attackingUnit)) {
                 return;
@@ -44,14 +51,19 @@ export class BattlePhase extends Phase {
             if (game.spentUnits.includes(attackingUnit)) {
                 return;
             }
+            const closeCombats = [];
             attackingUnit.validCloseCombatTargets(attackingHex, game).forEach(defendingHex => {
-                commands.push(makeCloseCombatOrEvasionCommand(game, attackingUnit, attackingHex, defendingHex));
+                closeCombats.push(makeCloseCombatOrEvasionCommand(game, attackingUnit, attackingHex, defendingHex));
             });
             if (game.board.hasLeaders) {
                 attackingUnit.validCloseCombatLeaderTargets(attackingHex, game).forEach(to => {
-                    commands.push(makeAttackLeaderCommand(to, attackingHex));
+                    closeCombats.push(makeAttackLeaderCommand(to, attackingHex));
                 });
             }
+            if (closeCombats.length > 0 && attackingUnit.hasCharged(attackingHex, game)) {
+                mustBattle = true;
+            }
+            commands.push(...closeCombats);
             if (!allowsRangedCombat(attackingUnit, game)) {
                 return;
             }
@@ -64,9 +76,7 @@ export class BattlePhase extends Phase {
                 });
             }
         });
-        // the phase ends only when no ordered unit can battle: this also makes the close
-        // combat of a warrior's charge compulsory, if a target remains
-        if (commands.length === 0) {
+        if (!mustBattle) {
             commands.push(endPhaseCommand());
         }
         return commands;

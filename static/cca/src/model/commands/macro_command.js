@@ -48,17 +48,5 @@ export class MacroCommand extends Command {
         steps.push(endPhaseCommand());
         return steps;
     }
-
-    hasFromHex(hex) {
-        return this.commands.some((command) => command.fromHex === hex);
-    }
-
-    hasToHex(hex) {
-        return this.commands.some((command) => command.toHex === hex);
-    }
-
-    indexOfFromHex(hex) {
-        return this.commands.findIndex((command) => command.fromHex === hex);
-    }
 }
 

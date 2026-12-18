@@ -23,10 +23,6 @@ export default class GameStatus {
     static SYRACUSAN_WIN = GameStatus.victoryOf(Side.SYRACUSAN);
     static CARTHAGINIAN_WIN = GameStatus.victoryOf(Side.CARTHAGINIAN);
 
-    // This status never occurs in real play; it is only used in quick evaluation of which side is winning,
-    // in which case it represents "no side is winning"
-    static DRAW = new GameStatus("draw");
-
     constructor(name, side) {
         this.name = name;
         this.side = side;

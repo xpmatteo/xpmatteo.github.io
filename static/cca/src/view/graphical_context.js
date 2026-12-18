@@ -75,6 +75,24 @@ export class GraphicalContext {
         this.ctx.restore();
     }
 
+    /** A white disc with a thin dark border, with the text centered in it */
+    writeTextInCircle(text, center, radius, font) {
+        this.ctx.save();
+        this.ctx.beginPath();
+        this.ctx.arc(center.x, center.y, radius, 0, Math.PI * 2, false);
+        this.ctx.fillStyle = 'white';
+        this.ctx.fill();
+        this.ctx.lineWidth = 1.5;
+        this.ctx.strokeStyle = '#333333';
+        this.ctx.stroke();
+        this.ctx.font = font;
+        this.ctx.fillStyle = 'black';
+        this.ctx.textAlign = 'center';
+        this.ctx.textBaseline = 'middle';
+        this.ctx.fillText(text, center.x, center.y + 1);
+        this.ctx.restore();
+    }
+
     drawImage(url, pixelCoordinate) {
         let img = IMAGES[url];
         if (!img) {
@@ -100,13 +118,6 @@ export class GraphicalContext {
         this.ctx.strokeStyle = color;
         this.ctx.lineWidth = lineWidth;
         this.ctx.strokeRect(pixelCoordinate.x, pixelCoordinate.y, width, height);
-        this.ctx.restore();
-    }
-
-    fillRect(pixelCoordinate, width, height, color) {
-        this.ctx.save();
-        this.ctx.fillStyle = color;
-        this.ctx.fillRect(pixelCoordinate.x, pixelCoordinate.y, width, height);
         this.ctx.restore();
     }
 

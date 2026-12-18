@@ -127,17 +127,6 @@ export class Board {
         return hexes.filter(hex => MAP.has(hex));
     }
 
-    subtractOccupiedHexes(hexes) {
-        return hexes.filter(hex => !this.#units.has(hex));
-    }
-
-    subtractEnemyOccupiedHexes(hexes, mySide) {
-        return hexes.filter(hex => {
-            const otherUnit = this.#units.get(hex);
-            return !otherUnit || otherUnit.side === mySide;
-        });
-    }
-
     foreachUnit(f) {
         this.#units.forEach(f);
     }
@@ -166,10 +155,6 @@ export class Board {
         return Array.from(this.#units.values()).includes(unit);
     }
 
-    play(move) {
-        move.execute(this);
-    }
-
     unitsOfSide(side) {
         return Array.from(this.#units.values()).filter(unit => unit.side === side);
     }
@@ -182,6 +167,11 @@ export class Board {
             ON_MAP_NEIGHBORS.set(hex, result);
         }
         return result;
+    }
+
+    /** @returns {boolean} true if nobody can shoot through the hex: units and leaders block */
+    blocksLineOfSight(hex) {
+        return this.#units.has(hex) || this.#leaders.has(hex);
     }
 
     // ---- leaders ----

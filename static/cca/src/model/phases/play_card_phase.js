@@ -26,10 +26,6 @@ export class PlayCardPhase extends Phase {
         return playable.map(card => makePlayCardCommand(card));
     }
 
-    logCommands(game) {
-        game.validCommands().forEach((c, i) => console.log(i, c.toString()));
-    }
-
     requiresDeepThought() {
         return true;
     }

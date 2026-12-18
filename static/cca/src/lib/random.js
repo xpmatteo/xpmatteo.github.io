@@ -15,15 +15,6 @@ export function randomShuffleArray(array, random = Math.random) {
 }
 
 /**
- * @template T
- * @param {T[]} array
- * @returns {T}
- */
-export function randomElement(array) {
-    return array[Math.floor(Math.random() * array.length)];
-}
-
-/**
  * Small seedable PRNG (mulberry32): the same seed gives the same numbers
  * @param {number} seed
  * @returns {() => number} a number in [0, 1)
