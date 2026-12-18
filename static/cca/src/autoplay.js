@@ -1,9 +1,9 @@
-import { Game } from "../model/game.js";
-import { MacroCommand } from "../model/commands/macro_command.js";
-import { redraw } from "../view/graphics.js";
-import { endPhaseCommand } from "../model/commands/EndPhaseCommand.js";
-import { messageLines } from "../view/messages.js";
-import { GreedyPlayer } from "./greedy_player.js";
+import { GreedyPlayer } from "./ai/greedy_player.js";
+import { turnSteps } from "./ai/turn_steps.js";
+import { endPhaseCommand } from "./model/commands/EndPhaseCommand.js";
+import { Game } from "./model/game.js";
+import { redraw } from "./view/graphics.js";
+import { messageLines } from "./view/messages.js";
 
 export function displayEvents(events) {
     const textBox = document.getElementById("messages");
@@ -11,17 +11,6 @@ export function displayEvents(events) {
         textBox.innerHTML += `${line}<br/>`;
         textBox.scrollTop = textBox.scrollHeight;
     });
-}
-
-export class RandomPlayer {
-    decideMove(game) {
-        let commands = game.validCommands();
-        if (commands.length === 0) {
-            throw new Error("No valid commands");
-        }
-        const chosen = commands[Math.floor(Math.random() * commands.length)];
-        return [chosen];
-    }
 }
 
 function paused() {
@@ -44,7 +33,7 @@ export class Autoplay {
         this.busy = false;
         /**
          * Every decision of a player in this game, with what its search saw, for an evidence package
-         * @type {import("../ai_evidence.js").AiDecision[]}
+         * @type {import("./ai_evidence.js").AiDecision[]}
          */
         this.decisions = [];
     }
@@ -108,15 +97,12 @@ export class Autoplay {
     }
 
     /**
-     * Plays the commands of a decision, unpacking a macro-move so that its units move one at a time,
-     * with a delay after each, and stopping when the side to move changes
+     * Plays the commands of a decision one step at a time (see turnSteps), with a delay after each
      * @param {Command[]} commands
      * @param {Side} side
      */
     async executeOneAtATime(commands, side, graphics, player) {
-        const steps = commands.flatMap(command => command instanceof MacroCommand ? command.steps() : [command]);
-        for (const step of steps) {
-            if (this.game.isTerminal() || this.game.currentSide !== side) break;
+        for (const step of turnSteps(this.game, side, commands)) {
             await this.doExecuteCommand(step, graphics, player);
         }
     }

@@ -1,29 +1,16 @@
+import { CardPile } from "./card_pile.js";
 
-export class Hand {
+/** The cards of a player, always sorted */
+export class Hand extends CardPile {
     /** @param {Card[]} cards */
     constructor(cards) {
-        this.cards = cards.slice();
+        super(cards);
         this._sortCards();
-    }
-
-    *[Symbol.iterator](){
-        for (const card of this.cards) {
-            yield card;
-        }
-    }
-
-    /** @param {Card} card */
-    play(card) {
-        const index = this.cards.indexOf(card);
-        if (-1 === index) {
-            throw new Error(`This hand does not contain the card ${card.name}`);
-        }
-        this.cards.splice(index, 1);
     }
 
     /** @param {Card} card */
     add(card) {
-        this.cards.push(card);
+        super.add(card);
         this._sortCards();
     }
 
@@ -33,10 +20,6 @@ export class Hand {
 
     clone() {
         return new Hand(this.cards);
-    }
-
-    get length() {
-        return this.cards.length;
     }
 
     at(index) {

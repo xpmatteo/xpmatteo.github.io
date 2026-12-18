@@ -1,8 +1,8 @@
 import { ISMCTS_ITERATIONS, ISMCTS_TIME_LIMIT_MS } from "./config.js";
 import { IsmctsPlayer } from "./ai/IsmctsPlayer.js";
-import { Autoplay, displayEvents } from "./ai/autoplay.js";
 import { lastAiTurn } from "./ai_evidence.js";
 import { reportAiMove } from "./ai_report.js";
+import { Autoplay, displayEvents } from "./autoplay.js";
 import { installDebugConsole } from "./debug_console.js";
 import { EVAL_CASE_KIND } from "./ai/eval_cases.js";
 import { GameHistory, savedGame } from "./game_history.js";

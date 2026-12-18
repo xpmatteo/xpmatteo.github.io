@@ -186,7 +186,7 @@ export class IsmctsPlayer {
                 command: describe(child.command),
                 side: child.side.name,
                 visits: child.visits,
-                value: Number(child.value().toFixed(3)),
+                value: Number(child.value().toFixed(3)) + 0, // + 0 turns -0 into 0
                 availability: child.availability,
             }));
         return {

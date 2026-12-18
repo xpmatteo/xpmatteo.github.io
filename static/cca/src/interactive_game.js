@@ -327,6 +327,8 @@ export class InteractiveGame {
 
     #execute(command) {
         const events = this.#game.executeCommand(command);
+        // the selected unit may not act, or even be alive, the next time the human selects
+        this.deselectUnit();
         this.visualizeEvents(events);
         return events;
     }

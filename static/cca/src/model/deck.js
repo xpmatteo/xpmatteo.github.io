@@ -1,5 +1,6 @@
 
 import { randomShuffleArray } from "../lib/random.js";
+import { CardPile } from "./card_pile.js";
 import {
     Card, CLASH_OF_SHIELDS_CARD, COORDINATED_ATTACK_CARD, COUNTER_ATTACK_CARD, DARKEN_THE_SKY_CARD, DOUBLE_TIME_CARD,
     FIRST_STRIKE_CARD, I_AM_SPARTACUS_CARD, INSPIRED_CENTER_LEADERSHIP_CARD, INSPIRED_LEFT_LEADERSHIP_CARD,
@@ -32,8 +33,8 @@ export function deckSpecToCards(deckSpec) {
 export class Deck {
     /** @type {Card[]} */
     #talon;
-    /** @type {Card[]} */
-    #discards = [];
+    /** @type {CardPile} the cards played, until the next shuffle; the last one played is the last */
+    discardPile;
 
     /**
      * @param {Card[]} cards
@@ -41,7 +42,7 @@ export class Deck {
      */
     constructor(cards, discards = []) {
         this.#talon = cards;
-        this.#discards = discards;
+        this.discardPile = new CardPile(discards);
     }
 
     /** @returns {Card[]} */
@@ -51,7 +52,7 @@ export class Deck {
 
     /** @returns {Card[]} */
     discards() {
-        return this.#discards.slice();
+        return [...this.discardPile];
     }
 
     /** @returns {number} */
@@ -61,7 +62,7 @@ export class Deck {
 
     /** @returns {number} */
     get discardsSize() {
-        return this.#discards.length;
+        return this.discardPile.length;
     }
 
     /**
@@ -69,20 +70,20 @@ export class Deck {
      * @returns {void}
      */
     shuffle(shuffle = randomShuffleArray) {
-        this.#talon = shuffle(this.#talon.concat(this.#discards));
-        this.#discards = [];
+        this.#talon = shuffle(this.#talon.concat(this.discards()));
+        this.discardPile = new CardPile();
     }
 
     /**
      * @param {number} number
-     * @param {(cards: Card[]) => Card[]} shuffle shuffles the discards in place if the talon runs out
+     * @param {(cards: Card[]) => Card[]} shuffle shuffles an array in place: the discards, if the talon runs out
      * @returns {Card[]}
      */
     deal(number, shuffle = randomShuffleArray) {
         if (this.#talon.length < number) {
             const remaining = this.#talon;
-            this.#talon = shuffle(this.#discards);
-            this.#discards = [];
+            this.#talon = shuffle(this.discards());
+            this.discardPile = new CardPile();
             this.#talon = remaining.concat(this.#talon);
         }
         const cards = this.#talon.slice(0, number);
@@ -90,21 +91,13 @@ export class Deck {
         return cards;
     }
 
-    /**
-     * @param {Card} card
-     * @returns {void}
-     */
-    discard(card) {
-        this.#discards.push(card);
-    }
-
     /** @returns {Deck} */
     clone() {
-        return new Deck(this.#talon.slice(), this.#discards.slice());
+        return new Deck(this.#talon.slice(), this.discardPile.cards);
     }
 
     toString() {
-        return `Deck(${this.#talon}, ${this.#discards})`;
+        return `Deck(${this.#talon}, ${this.discards()})`;
     }
 }
 

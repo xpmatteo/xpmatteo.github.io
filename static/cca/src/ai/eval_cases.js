@@ -1,10 +1,8 @@
-import { EVIDENCE_KIND } from "../ai_evidence.js";
-import { replayGame } from "../game_record.js";
 import { hexOf } from "../lib/hexlib.js";
-import { MacroCommand } from "../model/commands/macro_command.js";
-import { isTurnStart, loadPosition, POSITION_KIND, savePosition } from "../model/position.js";
+import { loadPosition } from "../model/position.js";
 import { GreedyPlayer } from "./greedy_player.js";
 import { IsmctsPlayer } from "./IsmctsPlayer.js";
+import { turnSteps } from "./turn_steps.js";
 
 /*
  * The golden set of AI positions (evals/ai/*.json).  A case is one position at the start of the
@@ -51,29 +49,6 @@ export const EVAL_CASE_FORMAT = 2;
 const hexName = hex => `${hex.q},${hex.r}`;
 
 /**
- * The position a file is about.  An evidence package holds the position at the start of the AI's
- * turn (older packages replay their game to it); a saved game, or an evidence package with `at`,
- * is replayed to that action, which must be the start of a turn.
- * @param {Object} file the parsed JSON: a position, an eval case, an evidence package or a saved game
- * @param {number} [at] the number of actions to replay, in a game
- * @returns {Object|null} the position, or null if `at` is not the start of a turn
- */
-export function positionOf(file, at = undefined) {
-    if (file.kind === POSITION_KIND) return file;
-    if (file.kind === EVAL_CASE_KIND) return file.position;
-    const record = file.kind === EVIDENCE_KIND ? file.game : file;
-    if (!Array.isArray(record.actions)) {
-        throw new Error("Not a position, an eval case, an evidence package or a saved game");
-    }
-    if (file.kind === EVIDENCE_KIND) {
-        if (at === undefined && file.position) return file.position;
-        at = at ?? file.focus.atAction;
-    }
-    const game = replayGame(record, at ?? record.actions.length).toGame();
-    return isTurnStart(game) ? savePosition(game, record.scenario) : null;
-}
-
-/**
  * @param {Command} command
  * @returns {boolean} true for a combat against the unit or the lone leader on command.toHex
  */
@@ -108,9 +83,7 @@ export function playAiTurn(start, aiSettings) {
     while (!game.isTerminal() && game.turnCount === turn) {
         const side = game.currentSide;
         const player = side === aiSide ? ai : opponent;
-        const steps = player.decideMove(game).flatMap(c => c instanceof MacroCommand ? c.steps() : [c]);
-        for (const command of steps) {
-            if (game.isTerminal() || game.currentSide !== side || game.turnCount !== turn) break;
+        for (const command of turnSteps(game, side, player.decideMove(game))) {
             commands.push({ side: side.name, command, text: `${side.name}: ${command}` });
             game.executeCommand(command);
         }

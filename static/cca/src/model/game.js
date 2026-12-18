@@ -1,6 +1,7 @@
 import { Hex } from "../lib/hexlib.js";
 import { mapToString, stringify } from "../lib/to_string.js";
 import { Board } from "./board.js";
+import { moveCard } from "./card_pile.js";
 import { FIRST_STRIKE_CARD } from "./cards.js";
 import { Deck, THE_DECK } from "./deck.js";
 import { Dice, DiceResult, ScriptedDice } from "./dice.js";
@@ -773,7 +774,7 @@ export class Game {
     }
 
     /**
-     * @param {Side} side
+     * @param {Side} [side] the current side if missing
      * @returns {Hand}
      */
     hand(side) {
@@ -789,7 +790,7 @@ export class Game {
 
     playCard(card) {
         const resolved = card.resolvedCard(this);
-        this.__removeCardFromHand(card);
+        moveCard(card, this.hand(), this.deck.discardPile);
         this.playedCard = card;
         this.currentCard = resolved;
         this.phases = [resolved.orderPhase(this)].concat(resolved.phases(this));
@@ -803,7 +804,7 @@ export class Game {
      * @param {Side} side
      */
     playReactiveCard(card, side) {
-        this.__removeCardFromHand(card, side);
+        moveCard(card, this.hand(side), this.deck.discardPile);
         this.firstStrikeSide = side;
     }
 
@@ -816,7 +817,7 @@ export class Game {
     }
 
     undoPlayCard() {
-        this.__addCardToHand(this.playedCard);
+        moveCard(this.playedCard, this.deck.discardPile, this.hand());
         this.currentCard = null;
         this.playedCard = null;
         this.phases = DEFAULT_PHASES.slice();
@@ -825,31 +826,8 @@ export class Game {
         return [];
     }
 
-    __addCardToHand(card, side) {
-        if (!side) {
-            side = this.currentSide;
-        }
-        if (side === this.scenario.sideNorth) {
-            this.handNorth.add(card);
-        } else {
-            this.handSouth.add(card);
-        }
-    }
-
-    __removeCardFromHand(card, side) {
-        if (!side) {
-            side = this.currentSide;
-        }
-        if (side === this.scenario.sideNorth) {
-            this.handNorth.play(card);
-        } else {
-            this.handSouth.play(card);
-        }
-        this.deck.discard(card);
-    }
-
     drawCard(side) {
-        this.__addCardToHand(this.deck.deal(1, this.#shuffle)[0], side);
+        this.hand(side).add(this.deck.deal(1, this.#shuffle)[0]);
     }
 
     neighbors(hex) {
