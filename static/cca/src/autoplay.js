@@ -21,6 +21,21 @@ function delay() {
     return Number(document.getElementById("delay")["value"]);
 }
 
+/**
+ * @template T
+ * @param {function(): Promise<T>} think
+ * @returns {Promise<T>}
+ */
+async function whileShowingSpinner(think) {
+    const spinner = document.getElementById("ai-thinking");
+    spinner.hidden = false;
+    try {
+        return await think();
+    } finally {
+        spinner.hidden = true;
+    }
+}
+
 export class Autoplay {
     /**
      * @param {Game} game
@@ -52,7 +67,7 @@ export class Autoplay {
             player: player.constructor.name,
         };
         const commands = player.decideMoveAsync
-            ? await player.decideMoveAsync(this.game)
+            ? await whileShowingSpinner(() => player.decideMoveAsync(this.game))
             : player.decideMove(this.game);
         this.decisions.push({ ...decision, chosen: commands.map(c => c.toString()), search: player.lastSearch || null });
         return commands;

@@ -4,6 +4,7 @@ import { Game } from "../model/game.js";
 import { animationsEndAt, drawDecoration, isDrawnUnderUnits } from "./decorations.js";
 import { GraphicalContext } from "./graphical_context.js";
 import { renderCards } from "./cards_view.js";
+import { drawExpectedDice } from "./expected_dice.js";
 import { layout, MAP_HEIGHT, MAP_WIDTH } from "./map.js";
 import { pieceImageUrl } from "./piece_images.js";
 import { orderedPiecesLine } from "./messages.js";
@@ -199,6 +200,8 @@ export function drawBoard(graphics, game, now) {
 
     drawGraveyard(graphics, game);
     drawDecorationsOnTopOfUnits(graphics, game, now);
+    game.expectedAttacks.forEach(({ toHex, diceCount }) =>
+        drawExpectedDice(graphics, hex_to_pixel(layout, toHex), diceCount));
 }
 
 /**

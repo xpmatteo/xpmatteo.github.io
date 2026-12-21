@@ -75,6 +75,8 @@ export function describeGame(interactiveGame) {
         north: { side: sideNorth.name, hand: [...game.handNorth].map(cardName), lost: lost(sideNorth) },
         selectedUnitHex: interactiveGame.selectedUnit() ? hexName(interactiveGame.selectedHex()) : null,
         hilightedHexes: [...interactiveGame.hilightedHexes].map(hexName),
+        // the dice the selected unit would roll against each target
+        expectedAttacks: interactiveGame.expectedAttacks.map(a => ({ hex: hexName(a.toHex), dice: a.diceCount })),
         units,
         leaders,
     };

@@ -168,7 +168,7 @@ function drawDiceRow(ctx, center, dice, elapsedMs) {
     });
 }
 
-function roundedRect(ctx, x, y, width, height, radius) {
+export function roundedRect(ctx, x, y, width, height, radius) {
     ctx.beginPath();
     ctx.moveTo(x + radius, y);
     ctx.arcTo(x + width, y, x + width, y + height, radius);

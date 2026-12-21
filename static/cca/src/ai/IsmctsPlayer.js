@@ -1,5 +1,7 @@
+import { features, weightVector } from "./features.js";
 import { GreedyPlayer } from "./greedy_player.js";
 import { IsmctsNode } from "./IsmctsNode.js";
+import { LEARNED_WEIGHTS } from "./learned_weights.js";
 import { makePlans, offersMoves, PlanCommand } from "./movement_plans.js";
 import { eagernessToAdvance, scoreFormation, scoreMcts, shareOfUnitsNotEngaged } from "./score.js";
 import { withoutWastedCards } from "./wasted_cards.js";
@@ -32,19 +34,27 @@ export class IsmctsPlayer {
         /** iterations for phases that do not require deep thought, e.g. retreats */
         shallowIterations: 500,
         explorationFactor: 0.7,
+        /** true: the exploration factor multiplies the standard deviation of the rewards seen in this
+         *  search, so that a quiet position, where they are close, is explored less than the end of a game */
+        explorationBySpread: false,
         /** "none", "random" or "greedy"; random measured best against the greedy player */
         rollout: "random",
         /** number of commands played in the rollout */
         rolloutLength: 20,
-        /** material score that maps to a reward of tanh(1) ~ 0.76 */
+        /** "handmade": scoreMcts plus scoreFormation; or "learned": the features with `weights` */
+        evaluation: "handmade",
+        /** of the learned evaluation, by feature name */
+        weights: LEARNED_WEIGHTS,
+        /** handmade evaluation: material score that maps to a reward of tanh(1) ~ 0.76 */
         evaluationScale: 300,
         /** material score of each supported unit (a lost block is 10): see scoreFormation */
         supportValue: 5,
         /** material score of each row a unit advances, up to the middle of the board; less for
          *  the weaker side: see eagernessToAdvance */
         advanceValue: 5,
-        /** the formation counts less as the two lines meet: see shareOfUnitsNotEngaged */
-        formationFades: false,
+        /** the formation counts less as the two lines meet: see shareOfUnitsNotEngaged.  With it,
+         *  5/5 won 51.5% of 2240 games against the AI without formation; without it, 48% of 1032 */
+        formationFades: true,
         /** a follow-up command is returned in the same decision only if visited this often */
         minChainVisits: 50,
         /** in movement phases, choose among whole-group plans instead of single moves */
@@ -60,6 +70,8 @@ export class IsmctsPlayer {
         holdGround: true,
         /** if set, a search also stops after this many milliseconds */
         timeLimitMs: undefined,
+        /** the same in phases that do not require deep thought; timeLimitMs if undefined */
+        shallowTimeLimitMs: undefined,
         /** decideMoveAsync yields to the event loop after searching this long */
         sliceMs: 30,
         logfunction: () => {},
@@ -73,8 +85,17 @@ export class IsmctsPlayer {
      */
     lastSearch = null;
 
+    /** @type {number[]|null} the weights of the learned evaluation; null for the handmade one */
+    #weights = null;
+
     constructor(args = {}) {
         this.args = Object.assign({}, IsmctsPlayer.DEFAULTS, args);
+        if (!["handmade", "learned"].includes(this.args.evaluation)) {
+            throw new Error(`Unknown evaluation ${this.args.evaluation}`);
+        }
+        if (this.args.evaluation === "learned") {
+            this.#weights = weightVector(this.args.weights);
+        }
         this.greedy = new GreedyPlayer();
         this.plans = makePlans(this.args.maxPlans, this.args.planDeviation, this.args.holdGround);
     }
@@ -125,7 +146,7 @@ export class IsmctsPlayer {
             return [validCommands[0]];
         }
         const startTime = Date.now();
-        const deadline = this.#deadline(startTime);
+        const deadline = this.#deadline(game, startTime);
         const iterations = this.#iterationsFor(game);
         const observer = game.currentSide;
         const formationValues = this.#formationValues(game);
@@ -151,7 +172,7 @@ export class IsmctsPlayer {
         const observer = game.currentSide;
         const formationValues = this.#formationValues(game);
         const root = new IsmctsNode();
-        const deadline = this.#deadline(Date.now());
+        const deadline = this.#deadline(game, Date.now());
         for (let i = 0; i < iterations; i++) {
             this.iterate(game.determinize(observer), root, observer, formationValues);
             // checking the clock is cheap compared to an iteration, but do it every few anyway
@@ -163,9 +184,11 @@ export class IsmctsPlayer {
     /**
      * Judged once, on the real position: a kill imagined by the search must not change the plan
      * @param {Game} game
-     * @returns {{support: number, advance: Map<Side, number>}} see scoreFormation
+     * @returns {{support: number, advance: Map<Side, number>}|null} see scoreFormation; null with
+     *   the learned evaluation, which does not use it
      */
     #formationValues(game) {
+        if (this.#weights) return null;
         const weight = this.args.formationFades ? shareOfUnitsNotEngaged(game) : 1;
         const sides = [game.currentSide, game.opposingSide(game.currentSide)];
         return {
@@ -179,8 +202,10 @@ export class IsmctsPlayer {
         return game.currentPhase.requiresDeepThought() ? this.args.iterations : this.args.shallowIterations;
     }
 
-    #deadline(startTime) {
-        return this.args.timeLimitMs === undefined ? Infinity : startTime + this.args.timeLimitMs;
+    #deadline(game, startTime) {
+        const { timeLimitMs, shallowTimeLimitMs } = this.args;
+        const limit = game.currentPhase.requiresDeepThought() ? timeLimitMs : shallowTimeLimitMs ?? timeLimitMs;
+        return limit === undefined ? Infinity : startTime + limit;
     }
 
     #finishDecision(root, game, startTime) {
@@ -222,7 +247,7 @@ export class IsmctsPlayer {
             iterations: root.visits,
             millis,
             treeSize: root.size(),
-            settings: { ...this.args, logfunction: undefined },
+            settings: { ...this.args, logfunction: undefined, weights: this.#weights ? this.args.weights : undefined },
             children,
             tree: root.toString(2, Math.max(5, Math.floor(root.visits / 100))),
         };
@@ -232,19 +257,21 @@ export class IsmctsPlayer {
      * @param {Game} game a determinization, which will be modified
      * @param {IsmctsNode} root
      * @param {Side} observer
-     * @param {{support: number, advance: Map<Side, number>}} formationValues see scoreFormation
+     * @param {{support: number, advance: Map<Side, number>}|null} formationValues see #formationValues
      */
     iterate(game, root, observer, formationValues) {
         let node = root;
+        const exploration = this.args.explorationFactor * (this.args.explorationBySpread ? root.rewardSpread() : 1);
         while (!game.isTerminal()) {
             const side = game.currentSide;
-            const [child, command, isNew] = node.select(side, this.candidateCommands(game, node), this.args.explorationFactor);
+            const [child, command, isNew] = node.select(side, this.candidateCommands(game, node), exploration);
             game.executeCommand(command);
             node = child;
             if (isNew) break;
         }
         // before the rollout, whose random moves break any formation
-        const formation = scoreFormation(game, observer, formationValues.support, formationValues.advance);
+        const formation = formationValues === null ? 0 :
+            scoreFormation(game, observer, formationValues.support, formationValues.advance);
         this.rollout(game);
         node.backPropagate(this.evaluate(game, observer, formation), observer);
     }
@@ -267,14 +294,31 @@ export class IsmctsPlayer {
     /**
      * @param {Game} game
      * @param {Side} side
-     * @param {number} formation score to add for the formation of the two sides
+     * @param {number} formation score to add for the formation of the two sides (handmade evaluation)
      * @returns {number} the reward for side, in [-1, 1]
      */
     evaluate(game, side, formation = 0) {
         if (game.isTerminal()) {
             return game.gameStatus.side === side ? 1 : -1;
         }
+        if (this.#weights) {
+            return this.#learnedReward(game, side);
+        }
         return Math.tanh((scoreMcts(game, side) + formation) / this.args.evaluationScale);
+    }
+
+    /**
+     * @param {Game} game
+     * @param {Side} side
+     * @returns {number} 2p - 1, where p is the probability that side wins
+     */
+    #learnedReward(game, side) {
+        const values = features(game, side);
+        let logit = 0;
+        for (let i = 0; i < values.length; i++) {
+            logit += this.#weights[i] * values[i];
+        }
+        return Math.tanh(logit / 2);
     }
 
     /**
@@ -312,6 +356,8 @@ export class IsmctsPlayer {
     toString() {
         const a = this.args;
         const plans = a.usePlans ? `plans=${a.wideningC}*n^${a.wideningAlpha} dev=${a.planDeviation}` : "no plans";
-        return `IsmctsPlayer(${a.iterations}, c=${a.explorationFactor}, rollout=${a.rollout}/${a.rolloutLength}, formation=${a.supportValue}/${a.advanceValue}, ${plans}${a.note ? ", " + a.note : ""})`;
+        const evaluation = a.evaluation === "learned" ? "evaluation=learned" :
+            `evaluation=handmade, formation=${a.supportValue}/${a.advanceValue}${a.formationFades ? " fading" : ""}`;
+        return `IsmctsPlayer(${a.iterations}, c=${a.explorationFactor}${a.explorationBySpread ? "*spread" : ""}, rollout=${a.rollout}/${a.rolloutLength}, ${evaluation}, ${plans}${a.note ? ", " + a.note : ""})`;
     }
 }

@@ -41,6 +41,11 @@ class EvadeCommand extends Command {
         return events;
     }
 
+    /** @returns {boolean} false: it rolls the dice, the attacker strikes the evading unit */
+    isDeterministic() {
+        return false;
+    }
+
     toString() {
         return `Evade from ${this.fromHex} to ${this.toHex} from attacker ${this.attackerHex}`
     }

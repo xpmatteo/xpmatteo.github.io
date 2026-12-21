@@ -140,6 +140,13 @@ export class InteractiveGame {
         }
     }
 
+    /** @returns {ExpectedAttack[]} the attacks open to the selected unit, with the dice each would roll */
+    get expectedAttacks() {
+        if (this.#game.isTerminal() || !this.#game.currentPhase) return [];
+        const controller = controllerFor(this.#game.currentPhase);
+        return controller.expectedAttacks ? controller.expectedAttacks(this) : [];
+    }
+
     selectedHex() {
         return this.#game.hexOfUnit(this.selectedUnit());
     }

@@ -1,8 +1,10 @@
 import { Hex } from "../../lib/hexlib.js";
 import { blockRetreat } from "../elephant_combat.js";
 import { BattleBackEvent } from "../events.js";
+import { insertAfterLeadersEvade } from "../leader_combat.js";
 import { AttackerRetreatPhase } from "../phases/attacker_retreat_phase.js";
-import { ElephantRetreatPhase } from "../phases/ElephantRetreatPhase.js";
+import { ElephantBattlesPhase, ElephantRetreatPhase } from "../phases/ElephantRetreatPhase.js";
+import { LeaderEvadePhase } from "../phases/LeaderEvadePhase.js";
 import { MomentumAdvancePhase } from "../phases/MomentumAdvancePhase.js";
 import { AbstractCloseCombatCommand, closeCombatDiceCount, Strike } from "./abstract_close_combat_command.js";
 import { makeCloseCombatCommand } from "./close_combat_command.js";
@@ -76,8 +78,12 @@ class ElephantRetreatCommand extends Command {
     }
 }
 
-/** The elephant cannot move at all: it stays, and the combat goes on */
-class ElephantHoldsCommand extends AbstractCloseCombatCommand {
+/**
+ * The elephant cannot move at all: it stays, and the combat goes on.  If a unit that pays for the
+ * blocked retreat dies and its leader must evade, he does so before the elephant battles:
+ * otherwise the elephant could advance and attack him while he waits to evade.
+ */
+class ElephantHoldsCommand extends Command {
     /**
      * @param {Hex} elephantHex
      * @param {number} blocked
@@ -99,28 +105,70 @@ class ElephantHoldsCommand extends AbstractCloseCombatCommand {
         return `Elephant at ${this.fromHex} cannot retreat`;
     }
 
+    /** the units in the way may make leader casualty checks, and the elephant battles */
+    isDeterministic() {
+        return false;
+    }
+
     play(game) {
         const elephant = game.unitAt(this.fromHex);
         game.shiftPhase();
         const events = blockRetreat(game, this.fromHex, this.blocked, () =>
             pushMomentumAdvance(game, this.fromHex, this.momentumAdvance ? this.opponentHex : null, elephant));
-        if (game.isTerminal() || game.unitAt(this.fromHex) !== elephant || !enemyIn(game, this.opponentHex, elephant)) {
+        if (this.whenHolds === WhenElephantHolds.NOTHING || game.isTerminal() ||
+            game.unitAt(this.fromHex) !== elephant || !enemyIn(game, this.opponentHex, elephant)) {
             return events;
         }
-        if (this.whenHolds === WhenElephantHolds.BATTLE_BACK) {
-            const opponentHex = this.opponentHex;
-            events.push(new BattleBackEvent(opponentHex, this.fromHex,
-                closeCombatDiceCount(elephant, game, Strike.BATTLE_BACK, game.unitAt(opponentHex))));
-            const battleBack = this.strike(game, this.fromHex, opponentHex, Strike.BATTLE_BACK, {
-                retreat: retreatHexes => new AttackerRetreatPhase(opponentHex, retreatHexes),
-                elephantRetreat: distance =>
-                    new ElephantRetreatPhase(opponentHex, game.unitAt(opponentHex).side, distance),
-            });
-            events.push(...battleBack.events);
-        } else if (this.whenHolds === WhenElephantHolds.ATTACK) {
-            events.push(...makeCloseCombatCommand(this.opponentHex, this.fromHex).resolve(game, false));
+        if (game.currentPhase instanceof LeaderEvadePhase) {
+            insertAfterLeadersEvade(game,
+                new ElephantBattlesPhase(this.fromHex, elephant.side, this.opponentHex, this.whenHolds));
+            return events;
         }
-        return events;
+        return events.concat(makeElephantBattlesCommand(this.fromHex, this.opponentHex, this.whenHolds).battle(game));
+    }
+}
+
+/** The elephant that could not retreat battles back, or attacks as ordered after a First Strike */
+class ElephantBattlesCommand extends AbstractCloseCombatCommand {
+    /**
+     * @param {Hex} elephantHex
+     * @param {Hex} opponentHex
+     * @param {string} whenHolds BATTLE_BACK or ATTACK, one of the WhenElephantHolds values
+     */
+    constructor(elephantHex, opponentHex, whenHolds) {
+        super();
+        this.toHex = elephantHex;
+        this.fromHex = elephantHex;
+        this.opponentHex = opponentHex;
+        this.whenHolds = whenHolds;
+    }
+
+    toString() {
+        return `Elephant at ${this.fromHex} battles ${this.opponentHex}`;
+    }
+
+    play(game) {
+        game.shiftPhase();
+        return this.battle(game);
+    }
+
+    /**
+     * @param {Game} game
+     * @returns {GameEvent[]}
+     */
+    battle(game) {
+        const { fromHex, opponentHex } = this;
+        if (this.whenHolds === WhenElephantHolds.ATTACK) {
+            return makeCloseCombatCommand(opponentHex, fromHex).resolve(game, false);
+        }
+        const opponent = game.unitAt(opponentHex);
+        const battleBack = new BattleBackEvent(opponentHex, fromHex,
+            closeCombatDiceCount(game.unitAt(fromHex), game, Strike.BATTLE_BACK, opponent));
+        const { events } = this.strike(game, fromHex, opponentHex, Strike.BATTLE_BACK, {
+            retreat: retreatHexes => new AttackerRetreatPhase(opponentHex, retreatHexes),
+            elephantRetreat: distance => new ElephantRetreatPhase(opponentHex, opponent.side, distance),
+        });
+        return [battleBack, ...events];
     }
 }
 
@@ -159,4 +207,21 @@ export function makeElephantHoldsCommand(elephantHex, blocked, opponentHex, mome
         HOLDS_COMMANDS.set(key, new ElephantHoldsCommand(elephantHex, blocked, opponentHex, momentumAdvance, whenHolds));
     }
     return HOLDS_COMMANDS.get(key);
+}
+
+/** @type {Map<string, ElephantBattlesCommand>} */
+const BATTLES_COMMANDS = new Map();
+
+/**
+ * @param {Hex} elephantHex
+ * @param {Hex} opponentHex
+ * @param {string} whenHolds BATTLE_BACK or ATTACK, one of the WhenElephantHolds values
+ * @returns {ElephantBattlesCommand}
+ */
+export function makeElephantBattlesCommand(elephantHex, opponentHex, whenHolds) {
+    const key = `${elephantHex} ${opponentHex} ${whenHolds}`;
+    if (!BATTLES_COMMANDS.has(key)) {
+        BATTLES_COMMANDS.set(key, new ElephantBattlesCommand(elephantHex, opponentHex, whenHolds));
+    }
+    return BATTLES_COMMANDS.get(key);
 }

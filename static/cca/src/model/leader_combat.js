@@ -97,3 +97,14 @@ export function startLeaderEvade(game, hex) {
     game.killLeader(hex);
     return [new LeaderKilledEvent(hex, leader)];
 }
+
+/**
+ * Leaders that must evade do it before anything else happens: the phase comes after the evasions
+ * that are waiting
+ * @param {Game} game
+ * @param {Phase} phase
+ */
+export function insertAfterLeadersEvade(game, phase) {
+    const next = game.phases.findIndex(p => !(p instanceof LeaderEvadePhase));
+    game.phases.splice(next === -1 ? game.phases.length : next, 0, phase);
+}

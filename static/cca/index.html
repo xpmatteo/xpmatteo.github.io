@@ -13,18 +13,67 @@
     #board {
         clear: both;
         display: grid;
-        grid-template-columns: max-content max-content;
-        grid-template-areas: "map current" "hand hand";
+        grid-template-columns: max-content max-content max-content;
+        grid-template-areas: "map current ai" "hand hand ai";
         align-items: start;
     }
     #board[hidden] {
         display: none;
     }
-    #map { grid-area: map; line-height: 0; }
+    #map { grid-area: map; line-height: 0; position: relative; }
+    /* on the border of the map, at the AI's side, where it covers no hex */
+    #ai-thinking {
+        position: absolute;
+        top: 6px;
+        left: 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 12px 4px 8px;
+        font-size: 11pt;
+        line-height: 1.2;
+        background-color: rgba(255, 255, 240, 0.93);
+        border: 1px solid #886;
+        border-radius: 14px;
+        pointer-events: none;
+        /* a quick decision does not make it flash */
+        animation: appear 0.1s 0.2s backwards;
+    }
+    /* only the transform is animated: the browser keeps it smooth while the search keeps the page busy */
+    #ai-thinking .spinner {
+        width: 14px;
+        height: 14px;
+        border: 3px solid #ddb;
+        border-top-color: #c00;
+        border-radius: 50%;
+        animation: spin 0.9s linear infinite;
+    }
+    @keyframes appear {
+        from { opacity: 0; }
+    }
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        #ai-thinking .spinner { animation: none; }
+    }
     #current-card-area { grid-area: current; }
     #hand-area { grid-area: hand; }
     #hand {
         display: flex;
+    }
+    /* only in the review of a past game: beside the map and the human's hand */
+    #ai-hand-area {
+        grid-area: ai;
+        margin-left: 12px;
+    }
+    #ai-hand-area h2 {
+        margin: 0 0 4px;
+        font-size: 11pt;
+    }
+    #ai-hand {
+        display: grid;
+        grid-template-columns: max-content max-content;
     }
     /* read by screen readers, not shown */
     .visually-hidden {
@@ -255,7 +304,9 @@
     <div id="review-messages" class="float-child" style="font-size: 10pt; width: 900px; overflow-y: scroll; background-color: lightgrey; white-space: pre; font-family: monospace"></div>
     </div>
     <div id="board" hidden>
-        <div id="map"></div>
+        <div id="map">
+            <div id="ai-thinking" hidden><span class="spinner"></span>The AI is thinking&hellip;</div>
+        </div>
         <section id="current-card-area" aria-labelledby="current-card-heading">
             <h2 id="current-card-heading" class="visually-hidden">Card in play</h2>
             <div id="current-card"></div>
@@ -263,6 +314,10 @@
         <section id="hand-area" aria-labelledby="hand-heading">
             <h2 id="hand-heading" class="visually-hidden">Your hand</h2>
             <div id="hand"></div>
+        </section>
+        <section id="ai-hand-area" aria-labelledby="ai-hand-heading" hidden>
+            <h2 id="ai-hand-heading">The AI's hand</h2>
+            <div id="ai-hand"></div>
         </section>
     </div>
     <dialog id="report-dialog">

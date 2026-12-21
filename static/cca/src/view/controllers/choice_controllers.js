@@ -1,3 +1,4 @@
+import { expectedDiceCount } from "../../model/attack_dice.js";
 import { FirstDefenderDoesNotEvadeCommand } from "../../model/commands/FirstDefenderDoesNotEvadeCommand.js";
 import { makeEvadeCommand } from "../../model/commands/EvadeCommand.js";
 import { makeDeclineFirstStrikeCommand, makeFirstStrikeCommand } from "../../model/commands/FirstStrikeCommand.js";
@@ -20,6 +21,16 @@ function targetHex(command) {
 }
 
 /**
+ * @param {Game} game
+ * @param {Hex} fromHex the attacker's hex
+ * @param {Command[]} attacks the attacks the unit may make
+ * @returns {ExpectedAttack[]}
+ */
+function expectedAttacks(game, fromHex, attacks) {
+    return attacks.map(({ toHex }) => ({ toHex, diceCount: expectedDiceCount(game, fromHex, toHex) }));
+}
+
+/**
  * Click one hex to choose a command: the hexes are the destinations of the valid commands
  * (retreat, evade, advance after combat, bonus close combat)
  */
@@ -34,6 +45,16 @@ export class ChooseHexController {
 
     onClick(hex, interactiveGame) {
         return this.phase.validCommands(interactiveGame.toGame()).find(command => targetHex(command) === hex);
+    }
+}
+
+/** Click an enemy to battle it once more, or the unit itself to skip the bonus close combat */
+export class BonusCloseCombatController extends ChooseHexController {
+    expectedAttacks(interactiveGame) {
+        const game = interactiveGame.toGame();
+        const fromHex = this.phase.fromHex;
+        return expectedAttacks(game, fromHex,
+            this.phase.validCommands(game).filter(command => command.fromHex === fromHex));
     }
 }
 
@@ -56,6 +77,13 @@ export class SelectAndTargetController {
             return new Set(toHexes);
         }
         return new Set(commands.map(command => command.fromHex).filter(hex => hex !== undefined));
+    }
+
+    expectedAttacks(interactiveGame) {
+        const fromHex = interactiveGame.selectedHex();
+        if (fromHex === undefined) return [];
+        return expectedAttacks(interactiveGame.toGame(), fromHex,
+            interactiveGame.validCommands().filter(command => command.fromHex === fromHex));
     }
 
     onClick(hex, interactiveGame) {

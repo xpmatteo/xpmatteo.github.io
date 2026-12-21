@@ -15,6 +15,10 @@
  *    the parent's visit count, so rarely-available commands are not over-explored.
  */
 
+// before it has seen many rewards, a search supposes that they are this far apart
+const PRIOR_SPREAD = 0.5;
+const PRIOR_REWARDS = 10;
+
 /**
  * @param {Side} side
  * @param {Command} command
@@ -31,6 +35,9 @@ export class IsmctsNode {
     availability = 0;
     /** Sum of rewards, from the point of view of the side that chose this node */
     score = 0;
+    /** Only at the root, from the point of view of one side: the sums of the rewards and of their squares */
+    rewardSum = 0;
+    rewardSquares = 0;
 
     /**
      * @param {IsmctsNode|null} parent
@@ -115,8 +122,18 @@ export class IsmctsNode {
             if (node.side !== null) {
                 node.score += node.side === rewardSide ? reward : -reward;
             }
+            if (node.parent === null) {
+                node.rewardSum += reward;
+                node.rewardSquares += reward * reward;
+            }
             node = node.parent;
         }
+    }
+
+    /** @returns {number} at the root: the standard deviation of the rewards of the search so far */
+    rewardSpread() {
+        const squares = this.visits === 0 ? 0 : this.rewardSquares - this.rewardSum * this.rewardSum / this.visits;
+        return Math.sqrt((squares + PRIOR_REWARDS * PRIOR_SPREAD * PRIOR_SPREAD) / (this.visits + PRIOR_REWARDS));
     }
 
     /**

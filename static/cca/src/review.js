@@ -2,6 +2,7 @@ import { reviewedAiTurn } from "./ai_evidence.js";
 import { reportAiMove } from "./ai_report.js";
 import { installDebugConsole } from "./debug_console.js";
 import { replayGame, replayTimeline } from "./game_record.js";
+import { renderAiHand } from "./view/cards_view.js";
 import { redraw } from "./view/graphics.js";
 import loadAllImagesThen from "./view/load_all_images.js";
 import { resizeCanvas } from "./view/map.js";
@@ -10,7 +11,8 @@ import { isReportKey } from "./view/report_dialog.js";
 /*
  * Review of a past game: the board after any number of its actions, rebuilt by replaying them.
  * A game recorded with older rules may replay only up to some action: the review stops there,
- * and shows the log as it was written when the game was played.
+ * and shows the log as it was written when the game was played.  The review also shows the hand of
+ * the AI, to judge the cards it plays.
  */
 
 /**
@@ -43,11 +45,14 @@ export function startReview(id, history, makeCanvas) {
     let shown = lastStep;
     let game = replayGame(saved, shown);
     installDebugConsole(() => game);
+    document.getElementById("ai-hand-area").hidden = false;
+    document.getElementById("ai-hand-heading").textContent = `The AI's hand (${summary.opponent})`;
 
     function show(step) {
         shown = Math.max(0, Math.min(lastStep, step));
         game = replayGame(saved, shown);
         redraw(graphics, game);
+        renderAiHand(game, document.getElementById("ai-hand"));
         const lines = game.log.toText().split("\n");
         const last = [...lines].reverse().find(line => line.startsWith("#"));
         document.getElementById("review-step").textContent =

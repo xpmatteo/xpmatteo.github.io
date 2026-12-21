@@ -1,4 +1,4 @@
-import { ISMCTS_ITERATIONS, ISMCTS_TIME_LIMIT_MS } from "./config.js";
+import { AI_SETTINGS, DEFAULT_AI, ISMCTS_TIME_LIMIT_MS } from "./config.js";
 import { IsmctsPlayer } from "./ai/IsmctsPlayer.js";
 import { lastAiTurn } from "./ai_evidence.js";
 import { reportAiMove } from "./ai_report.js";
@@ -98,7 +98,7 @@ function startPlaying(overlay = undefined) {
     ({ canvas, graphics } = makeCanvas());
 
     aiPlayer = new IsmctsPlayer({
-        iterations: ISMCTS_ITERATIONS,
+        ...(AI_SETTINGS[getQueryParameter("ai")] ?? AI_SETTINGS[DEFAULT_AI]),
         timeLimitMs: ISMCTS_TIME_LIMIT_MS,
         // the search tree of every decision: turn it on in the browser console with cca.aiThinking(true)
         logfunction: message => { if (showAiThinking) console.log(message); },
@@ -125,7 +125,7 @@ function reset() {
         side: startPosition ? startPosition.south : getQueryParameter("side"),
         position: startPosition || undefined,
         seed: newSeed(),
-        ai: { player: aiPlayer.toString(), iterations: ISMCTS_ITERATIONS, timeLimitMs: ISMCTS_TIME_LIMIT_MS },
+        ai: { player: aiPlayer.toString(), iterations: aiPlayer.args.iterations, timeLimitMs: ISMCTS_TIME_LIMIT_MS },
     });
     reports = [];
     // a rule scenario brings its own scripted dice, which roll randomly once the script runs out

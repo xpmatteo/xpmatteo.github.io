@@ -19,12 +19,7 @@
  */
 export function cardViews(game) {
     const clickable = game.clickableCards;
-    const view = card => ({
-        name: card.name,
-        url: card.url,
-        text: card.text || "",
-        clickable: clickable.includes(card),
-    });
+    const view = card => cardView(card, clickable.includes(card));
     const hand = [...game.toGame().handSouth].map(view);
     const currentCard = game.currentCard;
     if (!currentCard) {
@@ -37,6 +32,24 @@ export function cardViews(game) {
         current.caption = `${playedCard.name}: ${currentCard.name}`;
     }
     return { hand, current };
+}
+
+/**
+ * @param {Card} card
+ * @param {boolean} clickable
+ * @returns {CardView}
+ */
+function cardView(card, clickable) {
+    return { name: card.name, url: card.url, text: card.text || "", clickable };
+}
+
+/**
+ * The hand of the AI, which always plays North: only the review of a past game shows it
+ * @param {InteractiveGame} game
+ * @returns {CardView[]}
+ */
+export function aiHandViews(game) {
+    return [...game.toGame().handNorth].map(card => cardView(card, false));
 }
 
 /** what was last put in the page, so that the animation frames do not rebuild the buttons */
@@ -57,6 +70,17 @@ export function renderCards(game, handElement, currentCardElement) {
         current ? [cardButton(current, "current", "current-card-text")] : [emptySlot()]);
 }
 
+/**
+ * Puts the AI's hand in the page
+ * @param {InteractiveGame} game
+ * @param {HTMLElement} handElement
+ */
+export function renderAiHand(game, handElement) {
+    const hand = aiHandViews(game);
+    renderOnce(handElement, hand, () =>
+        hand.map((card, i) => cardButton(card, `ai-${i}`, `ai-hand-card-text-${i}`)));
+}
+
 function renderOnce(element, view, build) {
     const key = JSON.stringify(view ?? null);
     if (rendered.get(element) === key) return;
@@ -66,7 +90,7 @@ function renderOnce(element, view, build) {
 
 /**
  * @param {CardView} card
- * @param {string} where "current", or the index in the hand
+ * @param {string} where "current", the index in the human's hand, or "ai-" and the index in the AI's
  * @param {string} textId
  * @returns {HTMLElement}
  */

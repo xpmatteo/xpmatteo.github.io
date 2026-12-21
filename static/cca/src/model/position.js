@@ -64,6 +64,29 @@ export function isTurnStart(game) {
 }
 
 /**
+ * The pieces on the board and in the graveyard, at any moment of the game
+ * @param {Game} game
+ * @returns {{units: Object[], leaders: Object[], graveyard: Object}} these fields of a position
+ */
+export function savePieces(game) {
+    const sides = [game.scenario.sideNorth, game.scenario.sideSouth];
+    const unitList = [];
+    game.foreachUnit((unit, hex) => unitList.push({
+        hex: hexName(hex), side: unit.side.name, type: unit.constructor.name, strength: game.unitStrength(unit),
+    }));
+    const leaderList = [];
+    game.foreachLeader((leader, hex) => leaderList.push({ hex: hexName(hex), side: leader.side.name }));
+    return {
+        units: unitList,
+        leaders: leaderList,
+        graveyard: Object.fromEntries(sides.map(side => [side.name, {
+            units: game.killedUnitsOfSide(side).map(u => u.constructor.name),
+            leaders: game.killedLeadersOfSide(side).length,
+        }])),
+    };
+}
+
+/**
  * @param {Game} game at the start of a turn (see isTurnStart)
  * @param {string} scenarioName the name of the scenario in the URL, e.g. "akragas"
  * @returns {Object} the position as JSON
@@ -73,12 +96,6 @@ export function savePosition(game, scenarioName) {
         throw new Error(`A position is saved at the start of a turn, not in ${game.describeCurrentPhase()}`);
     }
     const sides = [game.scenario.sideNorth, game.scenario.sideSouth];
-    const unitList = [];
-    game.foreachUnit((unit, hex) => unitList.push({
-        hex: hexName(hex), side: unit.side.name, type: unit.constructor.name, strength: game.unitStrength(unit),
-    }));
-    const leaderList = [];
-    game.foreachLeader((leader, hex) => leaderList.push({ hex: hexName(hex), side: leader.side.name }));
     const lastCards = {};
     for (const side of sides) {
         const card = game.lastCardPlayedBy(side);
@@ -94,14 +111,9 @@ export function savePosition(game, scenarioName) {
         south: game.scenario.sideSouth.name,
         turn: game.turnCount,
         toMove: game.currentSide.name,
-        units: unitList,
-        leaders: leaderList,
+        ...savePieces(game),
         hands: Object.fromEntries(sides.map(side => [side.name, [...game.hand(side)].map(c => c.name)])),
         discards: game.deck.discards().map(c => c.name),
-        graveyard: Object.fromEntries(sides.map(side => [side.name, {
-            units: game.killedUnitsOfSide(side).map(u => u.constructor.name),
-            leaders: game.killedLeadersOfSide(side).length,
-        }])),
         lastCards,
     };
 }

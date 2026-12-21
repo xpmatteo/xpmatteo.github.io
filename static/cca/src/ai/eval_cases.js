@@ -200,12 +200,14 @@ export function makeEvalCase({ position, name, description, expect, runs = 10, m
 
 /**
  * @param {EvalCase} evalCase
- * @param {{runs?: number, iterations?: number}} overrides
+ * @param {{runs?: number, iterations?: number, settings?: Object}} overrides settings: of the AI,
+ *   see IsmctsPlayer.DEFAULTS
  * @returns {EvalResult}
  */
 export function runEvalCase(evalCase, overrides = {}) {
     const runs = overrides.runs ?? evalCase.runs;
-    const settings = { iterations: overrides.iterations ?? evalCase.iterations };
+    const settings = { iterations: evalCase.iterations, ...overrides.settings };
+    if (overrides.iterations !== undefined) settings.iterations = overrides.iterations;
     const turns = [];
     try {
         const start = loadPosition(evalCase.position);

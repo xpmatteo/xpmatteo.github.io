@@ -1,6 +1,6 @@
 import { Hex } from "../../lib/hexlib.js";
 import {
-    makeElephantHoldsCommand, makeElephantRetreatCommand, WhenElephantHolds,
+    makeElephantBattlesCommand, makeElephantHoldsCommand, makeElephantRetreatCommand, WhenElephantHolds,
 } from "../commands/elephant_retreat_command.js";
 import { elephantRetreatDestinations } from "../elephant_combat.js";
 import { Side } from "../side.js";
@@ -50,5 +50,30 @@ export class ElephantRetreatPhase extends Phase {
         const advanceFrom = this.momentumAdvance ? this.opponentHex : null;
         return destinations.map(({ hex, blocked }) =>
             makeElephantRetreatCommand(hex, this.fromHex, blocked, advanceFrom));
+    }
+}
+
+/**
+ * The elephant could not retreat, and the leaders of the units it crushed have evaded: now it
+ * battles back, or attacks after a First Strike.  Without leaders to evade it does so at once,
+ * without this phase.
+ */
+export class ElephantBattlesPhase extends Phase {
+    /**
+     * @param {Hex} elephantHex
+     * @param {Side} side the elephant's side
+     * @param {Hex} opponentHex
+     * @param {string} whenHolds BATTLE_BACK or ATTACK, one of the WhenElephantHolds values
+     */
+    constructor(elephantHex, side, opponentHex, whenHolds) {
+        super("elephant battles (click the elephant)");
+        this.temporarySide = side;
+        this.fromHex = elephantHex;
+        this.opponentHex = opponentHex;
+        this.whenHolds = whenHolds;
+    }
+
+    validCommands(game) {
+        return [makeElephantBattlesCommand(this.fromHex, this.opponentHex, this.whenHolds)];
     }
 }

@@ -21,6 +21,11 @@ export class FirstDefenderDoesNotEvadeCommand extends Command {
         return makeCloseCombatCommand(this.defenderHex, this.attackerHex).resolve(game);
     }
 
+    /** @returns {boolean} false: it rolls the dice, the close combat that follows */
+    isDeterministic() {
+        return false;
+    }
+
     toString() {
         return `FirstDefenderDoesNotEvade in ${this.defenderHex} attacked from ${this.attackerHex}`;
     }
