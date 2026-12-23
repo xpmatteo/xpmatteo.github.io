@@ -29,6 +29,14 @@ export const MAP_CENTER = new Set([
     hexOf(4, 8),
 ]);
 
+/**
+ * @param {Hex} hex
+ * @returns {boolean}
+ */
+export function isOnMap(hex) {
+    return MAP.has(hex);
+}
+
 function isWest(r, q) {
     return  r == 0 && q <= 4 ||
             r == 1 && q <= 3 ||

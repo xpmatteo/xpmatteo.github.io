@@ -1,7 +1,7 @@
 import { Hex, hasLineOfSight } from "../lib/hexlib.js";
 import * as dice from "./dice.js";
 import { DiceResult, RESULT_LIGHT } from "./dice.js";
-import { destinations, unitFooting, walk } from "./paths.js";
+import { destinations, movementFooting, unitFooting, walk } from "./paths.js";
 
 /**
  * One unit attacking another, as the combat rules see it: what the units' combat hooks are
@@ -39,22 +39,31 @@ export function frightenedUnit(combat) {
 }
 
 /**
- * Rolls the dice, then rolls again each sword, while it keeps rolling swords (an elephant in
- * close combat, rules, Elephant Combat)
+ * @param {DiceResult[]} diceResults
+ * @returns {number}
+ */
+function countSwords(diceResults) {
+    return diceResults.filter(r => r === dice.RESULT_SWORDS).length;
+}
+
+/**
+ * Rolls the dice, then rolls again each sword that hits, while it keeps rolling swords (an
+ * elephant in close combat, rules, Elephant Combat)
  * @param {Game} game
  * @param {number} diceCount
+ * @param {number} ignoredSwords the first swords, that the target ignores: they are not rolled again
  * @returns {{diceResults: DiceResult[], rerollRounds: number[]}} all the dice, the re-rolls at
  *   the end, and how many dice each round of re-rolls rolled
  */
-export function rollWithSwordRerolls(game, diceCount) {
+export function rollWithSwordRerolls(game, diceCount, ignoredSwords = 0) {
     const diceResults = game.roll(diceCount);
     const rerollRounds = [];
-    let swords = diceResults.filter(r => r === dice.RESULT_SWORDS).length;
+    let swords = countSwords(diceResults) - ignoredSwords;
     while (swords > 0) {
         const again = game.roll(swords);
         diceResults.push(...again);
         rerollRounds.push(again.length);
-        swords = again.filter(r => r === dice.RESULT_SWORDS).length;
+        swords = countSwords(again);
     }
     return { diceResults, rerollRounds };
 }
@@ -168,19 +177,24 @@ export class Unit {
 
     /**
      * Where the unit may move: within its allowance, and by charging to a hex adjacent to an
-     * enemy unit.
+     * enemy unit.  A unit that entered a ford this turn moves no further (Move Fire Move moves twice).
      * @param {Hex} fromHex
      * @param {Game} game
      * @returns {Hex[]}
      */
     validDestinations(fromHex, game) {
+        if (game.wasStoppedByTerrain(fromHex)) {
+            return [];
+        }
         const allowance = this.movementAllowance(game);
         const neighbors = hex => game.neighbors(hex);
         if (game.currentCard && game.currentCard.allowsLightFootMovementThroughFriendlies && this.isLightFootUnit) {
-            return destinations(walk(fromHex, allowance, neighbors, unitFooting(game, this.side, fromHex, true)));
+            const crossing = movementFooting(game, unitFooting(game, this.side, fromHex, true));
+            return destinations(walk(fromHex, allowance, neighbors, crossing));
         }
         const charge = this.chargeAllowance(game);
-        const walked = walk(fromHex, allowance + charge, neighbors, unitFooting(game, this.side, fromHex));
+        const footing = movementFooting(game, unitFooting(game, this.side, fromHex));
+        const walked = walk(fromHex, allowance + charge, neighbors, footing);
         if (charge === 0) {
             return destinations(walked);
         }
@@ -224,8 +238,8 @@ export class Unit {
             return [];
         }
         let targets = [];
-        const isBlocked = hex => board.blocksLineOfSight(hex);
         board.foreachUnit((otherUnit, toHex) => {
+            const isBlocked = hex => board.blocksLineOfSight(hex, fromHex, toHex);
             if (otherUnit.side !== this.side) {
                 const distance = fromHex.distance(toHex);
                 if (distance >= 2 && distance <= this.range && hasLineOfSight(toHex, fromHex, isBlocked)) {
@@ -267,8 +281,8 @@ export class Unit {
             return [];
         }
         const targets = [];
-        const isBlocked = hex => game.blocksLineOfSight(hex);
         game.foreachLeader((leader, toHex) => {
+            const isBlocked = hex => game.blocksLineOfSight(hex, fromHex, toHex);
             if (leader.side !== this.side && !game.unitAt(toHex)) {
                 const distance = fromHex.distance(toHex);
                 if (distance >= 2 && distance <= this.range && hasLineOfSight(toHex, fromHex, isBlocked)) {
@@ -312,6 +326,16 @@ export class Unit {
         return this.diceCount;
     }
 
+    /**
+     * The same, when the unit battles back or strikes first
+     * @param {Unit|Leader} [target]
+     * @param {Game} [game]
+     * @returns {number}
+     */
+    battleBackDiceAgainst(target, game) {
+        return this.closeCombatDiceAgainst(target, game);
+    }
+
     /*
      * The combat hooks: the shared combat code (AbstractCombatCommand.simpleAttack) asks the
      * units for their special rules here.  An override that adds to a rule should add to
@@ -329,13 +353,23 @@ export class Unit {
         return { diceResults: combat.game.roll(diceCount), rerollRounds: [] };
     }
 
+    /** @returns {boolean} true if the swords the unit rolls in close combat may score hits */
+    get hitsWithSwords() {
+        return this.weight !== RESULT_LIGHT;
+    }
+
     /**
-     * Decides Combat.swordsHit, together with the attacker's weight
+     * Decides Combat.swordsHit, together with the attacker's hitsWithSwords
      * @param {Unit} attackingUnit
      * @returns {boolean} true if the swords rolled against the unit may score hits
      */
     takesSwordHits(attackingUnit) {
         return true;
+    }
+
+    /** @returns {number} how many of the sword hits of each close combat roll the unit ignores (chariots) */
+    get ignoredSwordHits() {
+        return 0;
     }
 
     /**
@@ -344,7 +378,7 @@ export class Unit {
      * @returns {number} the hits rolled against the unit that it ignores
      */
     ignoredHits(combat, diceResults) {
-        return 0;
+        return combat.swordsHit ? Math.min(this.ignoredSwordHits, countSwords(diceResults)) : 0;
     }
 
     /**
@@ -393,6 +427,16 @@ export class Unit {
     /** @returns {boolean} false for the units that Rally cannot restore (elephants and chariots) */
     get canBeRallied() {
         return true;
+    }
+
+    /** @returns {boolean} true for units whose leader symbols score hits in close combat even without a leader */
+    get hitsWithLeaderSymbols() {
+        return false;
+    }
+
+    /** @returns {boolean} true for the elite units that some scenarios give special abilities (rules, Special Units) */
+    get isSpecial() {
+        return false;
     }
 
     /** @returns {boolean} false for units that get no benefit from leaders (elephants) */
@@ -476,6 +520,7 @@ export class LightCavalry extends Unit {
     }
 }
 
+/** Heavy chariots battle back with fewer dice, and ignore a sword hit (rules, Heavy Chariot Combat) */
 export class HeavyChariot extends Unit {
     acronym = "HCH";
     weight = dice.RESULT_HEAVY;
@@ -489,6 +534,14 @@ export class HeavyChariot extends Unit {
 
     get canBeRallied() {
         return false;
+    }
+
+    battleBackDiceAgainst(target, game) {
+        return 3;
+    }
+
+    get ignoredSwordHits() {
+        return 1;
     }
 
     get diceAgainstElephant() {
@@ -536,7 +589,9 @@ export class Elephant extends Unit {
 
     /** The elephant re-rolls the swords that hit */
     rollCloseCombat(combat, diceCount) {
-        return combat.swordsHit ? rollWithSwordRerolls(combat.game, diceCount) : super.rollCloseCombat(combat, diceCount);
+        return combat.swordsHit
+            ? rollWithSwordRerolls(combat.game, diceCount, combat.defender.ignoredSwordHits)
+            : super.rollCloseCombat(combat, diceCount);
     }
 
     takesSwordHits(attackingUnit) {
@@ -599,6 +654,30 @@ export class HeavyInfantry extends Unit {
     }
 }
 
+/**
+ * The Carthaginian Sacred Band, elite heavy infantry (rules, Special Units).  It keeps its abilities until its last
+ * block: its leader symbols score hits in close combat without a leader, and it may ignore one flag.
+ */
+export class SacredBand extends HeavyInfantry {
+    acronym = "SB";
+
+    toString() {
+        return `${this.side.name} Sacred Band`;
+    }
+
+    get hitsWithLeaderSymbols() {
+        return true;
+    }
+
+    get isSpecial() {
+        return true;
+    }
+
+    ignorableFlags(combat) {
+        return super.ignorableFlags(combat) + 1;
+    }
+}
+
 export class MediumInfantry extends Unit {
     acronym = "M";
     weight = dice.RESULT_MEDIUM;
@@ -630,6 +709,11 @@ export class AuxiliaInfantry extends Unit {
 
     toString() {
         return `${this.side.name} auxilia`;
+    }
+
+    /** Unlike the other light units */
+    get hitsWithSwords() {
+        return true;
     }
 
     /** Auxilia may move one hex and battle, or two hexes and not battle */
@@ -679,6 +763,11 @@ export class LightBowsInfantry extends Unit {
     isFootUnit() {
         return true;
     }
+}
+
+/** Light sling infantry: the rules treat it as light bow infantry (range 3); only the picture differs */
+export class LightSlingInfantry extends LightBowsInfantry {
+    acronym = "LS";
 }
 
 /*

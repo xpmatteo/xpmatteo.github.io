@@ -8,14 +8,14 @@ import { ElephantRetreatPhase } from "../phases/ElephantRetreatPhase.js";
 
 /**
  * The number of dice a unit rolls in ranged combat: 2, or 1 if it moved, plus those the card
- * adds for the units it ordered
+ * adds for the units it ordered.  The terrain limits the dice of the unit, not those of the card.
  * @param {Unit} unit
  * @param {Hex} fromHex the unit's hex
  * @param {Game} game
  * @returns {number}
  */
 export function rangedCombatDiceCount(unit, fromHex, game) {
-    const dice = game.unitHasMoved(fromHex) ? 1 : 2;
+    const dice = Math.min(game.unitHasMoved(fromHex) ? 1 : 2, game.maxRangedCombatDice(fromHex));
     const card = game.currentCard;
     if (card && game.isOrdered(unit)) {
         return dice + card.rangedCombatBonusDice(unit, game);

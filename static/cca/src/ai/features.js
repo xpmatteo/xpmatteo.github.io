@@ -10,6 +10,7 @@
 */
 import { hasLineOfSight } from "../lib/hexlib.js";
 import { RESULT_LIGHT } from "../model/dice.js";
+import { maxCloseCombatDice } from "../model/terrain.js";
 import { Elephant, frightenedUnit } from "../model/units.js";
 
 /** The order of the numbers that features() returns */
@@ -103,27 +104,25 @@ function elephantDie() {
 }
 
 /**
- * A mounted unit attacks an elephant, which ignores one red symbol.  The swords never hit an elephant.
- * @param {number} otherFaces the faces that hit besides the red one: 1 with a leader, or 0
+ * Like killChances, when the target ignores the first die that shows a symbol: an elephant the red
+ * symbol of a mounted unit, a chariot the swords
+ * @param {number[]} die the probability that one die scores 0, 1, 2... hits, the symbol included
+ * @param {number[]} withoutSymbol the same, for the faces without the symbol: they add up to 5/6
  */
-function killChancesAgainstElephantByMounted(otherFaces) {
+function killChancesIgnoringOne(die, withoutSymbol) {
     const result = [];
-    let noRed = [1]; // the probability of 0, 1, 2... hits and no red symbol
-    let all = [1];
-    const times = (hits, miss, hit) => {
-        const next = new Array(hits.length + 1).fill(0);
-        hits.forEach((p, i) => { next[i] += p * miss; next[i + 1] += p * hit; });
+    let before = [1]; // the probability of 0, 1, 2... hits when the symbol has not come up yet
+    let after = [0];  // and when it has
+    const times = (hits, die) => {
+        const next = new Array(hits.length + die.length - 1).fill(0);
+        hits.forEach((p, i) => die.forEach((q, j) => next[i + j] += p * q));
         return next;
     };
+    const plus = (a, b) => (a.length < b.length ? b : a).map((_, i) => (a[i] ?? 0) + (b[i] ?? 0));
     for (let dice = 0; dice <= MAX_DICE; dice++) {
-        const hits = new Array(dice + 1).fill(0);
-        for (let i = 0; i <= dice; i++) {
-            hits[i] += noRed[i];
-            if (i > 0) hits[i - 1] += all[i] - noRed[i];
-        }
-        result.push(chancesOfAtLeast(hits));
-        noRed = times(noRed, (5 - otherFaces) / 6, otherFaces / 6);
-        all = times(all, (5 - otherFaces) / 6, (1 + otherFaces) / 6);
+        result.push(chancesOfAtLeast(plus(before, after)));
+        after = plus(times(after, die), before.map(p => p / 6));
+        before = times(before, withoutSymbol);
     }
     return result;
 }
@@ -136,16 +135,19 @@ function killChancesAgainstElephantByMounted(otherFaces) {
  * @param {number} perFlag the hexes to retreat for each flag
  * @param {number} room the hexes it can retreat, less than perFlag
  * @param {number} ignored the flags it may ignore
+ * @param {number} ignoredSwords 1 if it ignores the first sword that hits, or 0
  */
-function killChanceWithoutRoom(faces, dice, blocks, perFlag, room, ignored) {
+function killChanceWithoutRoom(faces, dice, blocks, perFlag, room, ignored, ignoredSwords) {
     let result = 0;
     for (let flags = 0; flags <= dice; flags++) {
         const lostToFlags = Math.max(0, (flags - ignored) * perFlag - room);
         for (let hits = 0; hits + flags <= dice; hits++) {
             if (hits + lostToFlags < blocks) continue;
             const others = dice - hits - flags;
+            // if the ignored sword would save it, only the rolls without swords kill it
+            const kills = hits - ignoredSwords + lostToFlags >= blocks ? 1 : ((faces - 1) / faces) ** hits;
             result += FACTORIAL[dice] / (FACTORIAL[hits] * FACTORIAL[flags] * FACTORIAL[others])
-                * (faces / 6) ** hits * (1 / 6) ** flags * ((5 - faces) / 6) ** others;
+                * (faces / 6) ** hits * (1 / 6) ** flags * ((5 - faces) / 6) ** others * kills;
         }
     }
     return result;
@@ -154,11 +156,11 @@ const FACTORIAL = [1, 1, 2, 6, 24, 120, 720];
 
 /** The same, remembering the results: there are few different cases */
 const WITHOUT_ROOM = new Map();
-function killChanceWithoutRoomCached(faces, dice, blocks, perFlag, room, ignored) {
-    const key = faces + 6 * (dice + 7 * (blocks + 5 * (perFlag + 6 * (room + 6 * ignored))));
+function killChanceWithoutRoomCached(faces, dice, blocks, perFlag, room, ignored, ignoredSwords) {
+    const key = faces + 6 * (dice + 7 * (blocks + 5 * (perFlag + 6 * (room + 6 * (ignored + 4 * ignoredSwords)))));
     let result = WITHOUT_ROOM.get(key);
     if (result === undefined) {
-        result = killChanceWithoutRoom(faces, dice, blocks, perFlag, room, ignored);
+        result = killChanceWithoutRoom(faces, dice, blocks, perFlag, room, ignored, ignoredSwords);
         WITHOUT_ROOM.set(key, result);
     }
     return result;
@@ -166,7 +168,13 @@ function killChanceWithoutRoomCached(faces, dice, blocks, perFlag, room, ignored
 
 const KILL_CHANCES_BY_FACES = [0, 1, 2, 3].map(faces => killChances(dieHittingOn(faces)));
 const KILL_CHANCES_OF_ELEPHANT = killChances(elephantDie());
-const KILL_CHANCES_AGAINST_ELEPHANT_BY_MOUNTED = [0, 1].map(killChancesAgainstElephantByMounted);
+/** A mounted unit attacks an elephant: the swords do not hit; the leader's symbol may */
+const KILL_CHANCES_AGAINST_ELEPHANT_BY_MOUNTED = [0, 1].map(leaderFaces =>
+    killChancesIgnoringOne(dieHittingOn(1 + leaderFaces), [(5 - leaderFaces) / 6, leaderFaces / 6]));
+/** Against a chariot, that ignores a sword: by the faces that hit, swords included, 2 or 3 */
+const KILL_CHANCES_IGNORING_SWORD_BY_FACES = [0, 1, 2, 3].map(faces => faces < 2 ? undefined :
+    killChancesIgnoringOne(dieHittingOn(faces), [(6 - faces) / 6, (faces - 1) / 6]));
+const KILL_CHANCES_OF_ELEPHANT_IGNORING_SWORD = killChancesIgnoringOne(elephantDie(), [4 / 6, 1 / 6]);
 
 /** A unit on the board, with what the features need to know of it */
 class Piece {
@@ -228,32 +236,46 @@ function killChance(game, attacker, defender, distance) {
         return standing;
     }
     // against a unit that evades only its own symbol hits
-    const dice = attacker.isElephant ? defender.unit.diceAgainstElephant : attacker.dice;
+    const dice = attackDice(game, attacker, defender, distance);
     return Math.min(standing, KILL_CHANCES_BY_FACES[1][dice][defender.blocks]);
 }
 
+/** The dice the attacker rolls; if it must move first, we suppose that it attacks from open ground */
+function attackDice(game, attacker, defender, distance) {
+    const dice = attacker.isElephant ? defender.unit.diceAgainstElephant : attacker.dice;
+    const terrain = game.terrain;
+    if (terrain.size === 0) return dice;
+    const from = distance === 1 ? terrain.get(attacker.hex) : undefined;
+    return Math.min(dice, maxCloseCombatDice(attacker.unit, from, terrain.get(defender.hex)));
+}
+
 function killChanceStanding(game, attacker, defender, distance) {
-    const swordsHit = attacker.unit.weight !== RESULT_LIGHT && defender.unit.takesSwordHits(attacker.unit);
+    const dice = attackDice(game, attacker, defender, distance);
+    const swordsHit = attacker.unit.hitsWithSwords && defender.unit.takesSwordHits(attacker.unit);
+    const ignoredSwords = swordsHit ? defender.unit.ignoredSwordHits : 0;
     const blocks = defender.blocks;
     if (attacker.isElephant) {
-        const chances = swordsHit ? KILL_CHANCES_OF_ELEPHANT : KILL_CHANCES_BY_FACES[1];
-        return chances[defender.unit.diceAgainstElephant][blocks];
+        const chances = !swordsHit ? KILL_CHANCES_BY_FACES[1]
+            : ignoredSwords ? KILL_CHANCES_OF_ELEPHANT_IGNORING_SWORD : KILL_CHANCES_OF_ELEPHANT;
+        return chances[dice][blocks];
     }
     // an attached leader moves with the unit; one in the next hex helps only if the unit stays there
-    const leaderFaces = attacker.unit.benefitsFromLeaders &&
+    const leaderFaces = attacker.unit.hitsWithLeaderSymbols || attacker.unit.benefitsFromLeaders &&
         (attacker.leaderAttached || (distance === 1 && attacker.leaderAdjacent)) ? 1 : 0;
     if (defender.isElephant && frightenedUnit(
         { isCloseCombat: true, attacker: attacker.unit, defender: defender.unit }) === attacker.unit) {
-        return KILL_CHANCES_AGAINST_ELEPHANT_BY_MOUNTED[leaderFaces][attacker.dice][blocks];
+        return KILL_CHANCES_AGAINST_ELEPHANT_BY_MOUNTED[leaderFaces][dice][blocks];
     }
     const faces = 1 + (swordsHit ? 1 : 0) + leaderFaces;
     if (defender.isElephant || roomToRetreat(game, defender) >= defender.unit.retreatHexes) {
-        return KILL_CHANCES_BY_FACES[faces][attacker.dice][blocks];
+        const chances = ignoredSwords ? KILL_CHANCES_IGNORING_SWORD_BY_FACES : KILL_CHANCES_BY_FACES;
+        return chances[faces][dice][blocks];
     }
     const ignored = (defender.isSupported ? 1 : 0) + (defender.leaderAttached ? 1 : 0)
         + defender.unit.ignorableFlags({ game: defender.strengthNow, isCloseCombat: true,
             attacker: attacker.unit, defender: defender.unit });
-    return killChanceWithoutRoomCached(faces, attacker.dice, blocks, defender.unit.retreatHexes, defender.room, ignored);
+    return killChanceWithoutRoomCached(faces, dice, blocks, defender.unit.retreatHexes, defender.room,
+        ignored, ignoredSwords);
 }
 
 /**
@@ -324,7 +346,7 @@ function lookAround(game, piece, hasLeaders, result) {
         if (isLeaderFriendly) piece.leaderAdjacent = true;
         if (other === undefined) {
             if (isLeaderFriendly) friends++;
-            if (next.r === forwardRow) canAdvance = true;
+            if (next.r === forwardRow && !game.isImpassable(next)) canAdvance = true;
         } else if (other.side === side) {
             friends++;
         } else {
@@ -357,13 +379,13 @@ function lookAround(game, piece, hasLeaders, result) {
 function lookAtEnemies(game, pieces) {
     const mine = pieces.filter(piece => piece.sign === 1);
     const theirs = pieces.filter(piece => piece.sign === -1);
-    const isBlocked = hex => game.blocksLineOfSight(hex);
     const look = (piece, enemy, distance) => {
         if (distance <= enemy.reach) {
             piece.danger = Math.max(piece.danger, killChance(game, enemy, piece, distance));
         }
         if (distance <= piece.range && distance >= 2 && !piece.hasTarget && !piece.hasAdjacentEnemy) {
-            piece.hasTarget = hasLineOfSight(enemy.hex, piece.hex, isBlocked);
+            piece.hasTarget = hasLineOfSight(enemy.hex, piece.hex,
+                hex => game.blocksLineOfSight(hex, enemy.hex, piece.hex));
         }
     };
     for (const a of mine) {

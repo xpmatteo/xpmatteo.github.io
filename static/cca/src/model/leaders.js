@@ -1,4 +1,4 @@
-import { destinations, leaderFooting, walk } from "./paths.js";
+import { destinations, leaderFooting, movementFooting, walk } from "./paths.js";
 
 /*
     A leader is not a unit.  It is either attached to a friendly unit (it shares the unit's hex)
@@ -32,13 +32,14 @@ export class Leader {
     /**
      * Where the leader can move by himself: up to 3 hexes, through friendly units and leaders
      * but not through enemy ones; he cannot end in a hex with another leader.
-     * Ending on a friendly unit attaches the leader to it.
+     * Ending on a friendly unit attaches the leader to it.  A ford stops him.
      * @param {Hex} fromHex
      * @param {Game} game
      * @returns {Hex[]}
      */
     validDestinations(fromHex, game) {
-        return destinations(walk(fromHex, this.movement, hex => game.neighbors(hex), leaderFooting(game, this.side)));
+        const footing = movementFooting(game, leaderFooting(game, this.side));
+        return destinations(walk(fromHex, this.movement, hex => game.neighbors(hex), footing));
     }
 
     /**

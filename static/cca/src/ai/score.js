@@ -151,6 +151,18 @@ export function eagernessToAdvance(game, side) {
 }
 
 /**
+ * How much a side must open the battle itself, even at the cost of some order in its line: 1 when it
+ * is strong enough to advance and its opponent, much weaker, has no reason to come; 0 when the
+ * opponent is at least half eager: between sides nearly as strong, as in Akragas, the line matters more.
+ * @param {Game} game
+ * @param {Side} side
+ * @returns {number} in [0, 1]
+ */
+export function needToOpenTheBattle(game, side) {
+    return eagernessToAdvance(game, side) * Math.max(0, 1 - 2 * eagernessToAdvance(game, game.opposingSide(side)));
+}
+
+/**
  * How much of the battle is still maneuver: 1 while no unit has an enemy within 2 hexes, 0 when
  * every unit has one.  Formation matters most before the lines meet.
  * @param {Game} game
@@ -168,26 +180,45 @@ export function shareOfUnitsNotEngaged(game) {
 // the row in the middle of the board: units get nothing for going beyond it
 const MIDDLE_ROW = 4;
 
+// a unit gets nothing for being further ahead of the average of its side than this many rows
+const MAX_ROWS_AHEAD = 1;
+
 /**
  * How well a side is deployed, compared to its opponent: its units should stay together, and
- * advance together to the middle of the board if the side is strong enough.  Only supported
- * units count, those next to two friends, which may ignore a flag: a unit gains nothing by
- * running ahead alone.
+ * advance together to the middle of the board if the side is strong enough.  A supported unit,
+ * next to two friends, may ignore a flag.
  * @param {Game} game
  * @param {Side} ourSide
  * @param {number} supportValue for each supported unit
  * @param {Map<Side, number>} advanceValues for each row a supported unit of that side is away from its edge
  *   of the board, up to the middle.  With 0 the AI sits in its starting line, which is fully supported.
+ * @param {Map<Side, number>} looseAdvanceValues the same for an unsupported unit of that side, for the rows up
+ *   to MAX_ROWS_AHEAD of the average of its side.  With 0 a side hardly leaves its starting line: few cards move
+ *   all of it, and the first units to go would lose the points of all their rows.
  * @returns {number}
  */
-export function scoreFormation(game, ourSide, supportValue, advanceValues) {
-    let score = 0;
-    game.foreachUnit((unit, hex) => {
-        if (!game.isSupported(hex)) return;
-        const rowsFromHome = unit.side === game.sideNorth ? hex.r : 2 * MIDDLE_ROW - hex.r;
-        const value = supportValue + advanceValues.get(unit.side) * Math.min(rowsFromHome, MIDDLE_ROW);
-        score += unit.side === ourSide ? value : -value;
+export function scoreFormation(game, ourSide, supportValue, advanceValues, looseAdvanceValues) {
+    const theirSide = game.opposingSide(ourSide);
+    const formationOf = side =>
+        formationOfSide(game, side, supportValue, advanceValues.get(side), looseAdvanceValues.get(side));
+    return formationOf(ourSide) - formationOf(theirSide);
+}
+
+function formationOfSide(game, side, supportValue, advanceValue, looseAdvanceValue) {
+    const units = [];
+    let totalRows = 0;
+    game.foreachUnitOfSide(side, (unit, hex) => {
+        const rowsFromHome = side === game.sideNorth ? hex.r : 2 * MIDDLE_ROW - hex.r;
+        const rows = Math.min(rowsFromHome, MIDDLE_ROW);
+        totalRows += rows;
+        units.push([rows, game.isSupported(hex)]);
     });
+    const maxLooseRows = totalRows / units.length + MAX_ROWS_AHEAD;
+    let score = 0;
+    for (const [rows, isSupported] of units) {
+        score += isSupported ? supportValue + advanceValue * rows :
+            looseAdvanceValue * Math.min(rows, maxLooseRows);
+    }
     return score;
 }
 

@@ -1,13 +1,18 @@
 import { hex_to_pixel, hexOf, Point } from "../lib/hexlib.js";
 import { romanNumeral } from "../lib/roman_numerals.js";
 import { Game } from "../model/game.js";
-import { animationsEndAt, drawDecoration, isDrawnUnderUnits } from "./decorations.js";
+import { animationsEndAt, drawDecoration, evasionInProgress, isDrawnUnderUnits, visibleDecorations } from "./decorations.js";
 import { GraphicalContext } from "./graphical_context.js";
 import { renderCards } from "./cards_view.js";
 import { drawExpectedDice } from "./expected_dice.js";
 import { layout, MAP_HEIGHT, MAP_WIDTH } from "./map.js";
+import { drawTerrain } from "./terrain.js";
 import { pieceImageUrl } from "./piece_images.js";
 import { orderedPiecesLine } from "./messages.js";
+import { updateUnitHelp } from "./unit_help_overlay.js";
+
+/** a golden frame, for the marker that the rules put next to a special unit */
+const SPECIAL_UNIT_COLOR = '#ffc400';
 
 export function drawUnit(graphics, pixelCoordinate, unit, unitStrength, isSelected, isOrdered) {
     function displayStrength() {
@@ -21,6 +26,11 @@ export function drawUnit(graphics, pixelCoordinate, unit, unitStrength, isSelect
 
     const size = graphics.drawImageCentered(pieceImageUrl(unit), pixelCoordinate);
 
+    const pixelTopLeft = pixelCoordinate.add(new Point(-size.x / 2, -size.y / 2));
+    if (unit.isSpecial) {
+        graphics.drawRect(pixelTopLeft, size.x, size.y, 5, SPECIAL_UNIT_COLOR);
+    }
+
     const pixelStrength = pixelCoordinate.add(new Point(size.x / 2 - 16, size.y / 2 - 16));
     graphics.writeTextInCircle(displayStrength(), pixelStrength, 14, "bold 18pt Arial");
 
@@ -28,7 +38,6 @@ export function drawUnit(graphics, pixelCoordinate, unit, unitStrength, isSelect
     graphics.writeText(unit.acronym, pixelAcronym, "14pt Arial", "black");
 
     if (isSelected) {
-        let pixelTopLeft = pixelCoordinate.add(new Point(-size.x / 2, -size.y / 2));
         graphics.drawRect(pixelTopLeft, size.x, size.y, 5, 'red');
     }
 }
@@ -113,11 +122,12 @@ function drawGraveyardHexNorth(graphics, game, index, unit) {
     drawGraveyardHex(graphics, game, index, hex, unit);
 }
 
-function drawGraveyard(graphics, game) {
+function drawGraveyard(graphics, game, evasion, now) {
     const graveyardSize = game.pointsToWin;
     // killed leaders are victory banners too
-    const deadNorth = game.deadUnitsNorth.concat(game.deadLeadersNorth);
-    const deadSouth = game.deadUnitsSouth.concat(game.deadLeadersSouth);
+    const isShown = piece => !evasion || !evasion.hidesDeathOf(piece, now);
+    const deadNorth = game.deadUnitsNorth.concat(game.deadLeadersNorth).filter(isShown);
+    const deadSouth = game.deadUnitsSouth.concat(game.deadLeadersSouth).filter(isShown);
     for (let i = 0; i < graveyardSize; i++) {
         drawGraveyardHexSouth(graphics, game, i, deadNorth[i]);
         drawGraveyardHexNorth(graphics, game, i, deadSouth[i]);
@@ -125,14 +135,14 @@ function drawGraveyard(graphics, game) {
 }
 
 function drawDecorationsOnTopOfUnits(graphics, game, now) {
-    game.decorations.forEach(decoration => {
+    visibleDecorations(game.decorations, now).forEach(decoration => {
         if (!isDrawnUnderUnits(decoration))
             drawDecoration(graphics, game, decoration, now);
     });
 }
 
 function drawDecorationsUnderUnits(graphics, game, now) {
-    game.decorations.forEach(decoration => {
+    visibleDecorations(game.decorations, now).forEach(decoration => {
         if (isDrawnUnderUnits(decoration))
             drawDecoration(graphics, game, decoration, now);
     });
@@ -140,6 +150,8 @@ function drawDecorationsUnderUnits(graphics, game, now) {
 
 /** true while a redraw is already asked for the next frame, so that there is one animation loop */
 let animationFrameRequested = false;
+/** @type {InteractiveGame} the game on the page: the review shows another one at each step */
+let gameShown;
 
 /**
  * While an attack is being animated, draw the page again at the next frame
@@ -152,7 +164,7 @@ function keepAnimating(graphics, game, now) {
     animationFrameRequested = true;
     requestAnimationFrame(() => {
         animationFrameRequested = false;
-        redraw(graphics, game);
+        redraw(graphics, gameShown);
     });
 }
 
@@ -161,11 +173,13 @@ function keepAnimating(graphics, game, now) {
  * @param {InteractiveGame} game
  */
 export function redraw(graphics, game) {
+    gameShown = game;
     const now = performance.now();
     drawBoard(graphics, game, now);
     updateInfoMessage(game.toGame());
     renderCards(game, document.getElementById("hand"), document.getElementById("current-card"));
     enableButtons(game);
+    updateUnitHelp(game);
     keepAnimating(graphics, game, now);
 }
 
@@ -177,6 +191,7 @@ export function redraw(graphics, game) {
  */
 export function drawBoard(graphics, game, now) {
     graphics.drawImage('images/cca_map_hq.jpg', new Point(0, 0));
+    drawTerrain(graphics, game.terrain);
 
     drawMovementTrails(graphics, layout, game);
 
@@ -188,17 +203,31 @@ export function drawBoard(graphics, game, now) {
 
     drawDecorationsUnderUnits(graphics, game, now);
 
+    // a unit that is evading, and its leader, are drawn where the animation says
+    const evasion = evasionInProgress(game.decorations, now);
+    const evadingUnit = evasion && evasion.event.unit;
+    const evadingLeader = evasion && evasion.event.leader;
+
     game.foreachUnit((unit, hex) => {
+        if (unit === evadingUnit) return;
         let pixelCoordinate = hex_to_pixel(layout, hex);
         drawUnit(graphics, pixelCoordinate, unit,
             game.unitStrength(unit), unit === game.selectedUnit(), game.isOrdered(unit));
     });
     game.foreachLeader((leader, hex) => {
-        drawLeader(graphics, hex_to_pixel(layout, hex), leader, game.unitAt(hex) !== undefined,
+        if (leader === evadingLeader) return;
+        const unit = game.unitAt(hex);
+        drawLeader(graphics, hex_to_pixel(layout, hex), leader, unit !== undefined && unit !== evadingUnit,
             leader === game.selectedLeader(), game.isLeaderOrdered(leader));
     });
 
-    drawGraveyard(graphics, game);
+    drawGraveyard(graphics, game, evasion, now);
+    if (evasion) {
+        const pixel = evasion.pixelAt(now);
+        drawUnit(graphics, pixel, evadingUnit, evasion.strengthAt(now), false, false);
+        const leader = evasion.leaderAt(now);
+        if (leader) drawLeader(graphics, pixel, leader, true, false, false);
+    }
     drawDecorationsOnTopOfUnits(graphics, game, now);
     game.expectedAttacks.forEach(({ toHex, diceCount }) =>
         drawExpectedDice(graphics, hex_to_pixel(layout, toHex), diceCount));

@@ -2,15 +2,46 @@ import { GreedyPlayer } from "./ai/greedy_player.js";
 import { turnSteps } from "./ai/turn_steps.js";
 import { endPhaseCommand } from "./model/commands/EndPhaseCommand.js";
 import { Game } from "./model/game.js";
+import { toldAt } from "./view/decorations.js";
 import { redraw } from "./view/graphics.js";
 import { messageLines } from "./view/messages.js";
 
-export function displayEvents(events) {
-    const textBox = document.getElementById("messages");
-    messageLines(events).forEach(line => {
-        textBox.innerHTML += `${line}<br/>`;
-        textBox.scrollTop = textBox.scrollHeight;
+/**
+ * The lines that wait for their dice to be shown on the map, oldest first
+ * @type {{text: string, at: number}[]}
+ */
+let waitingLines = [];
+
+/**
+ * Writes the events in the log panel, each when the map shows it (at once if the delay is 0).
+ * The lines still waiting from the previous events are written before.
+ * @param {(GameEvent|string)[]} events
+ * @param {(GameEvent|AttackDecoration|MutualDamageDecoration)[]} decorations those on the map
+ */
+export function displayEvents(events, decorations = []) {
+    writeLinesUntil(Infinity);
+    const now = performance.now();
+    let at = 0;
+    waitingLines = messageLines(events).map(({ text, event, roll }) => {
+        // what is not animated, such as a unit killed, is told with the roll before it
+        at = Math.max(at, delay() > 0 ? toldAt(decorations, event, roll) : 0);
+        return { text, at };
     });
+    writeLinesUntil(now);
+    waitingLines.forEach(line => setTimeout(() => writeLinesUntil(line.at), line.at - now));
+}
+
+/** @param {number} time in milliseconds, as performance.now() */
+function writeLinesUntil(time) {
+    const textBox = document.getElementById("messages");
+    while (waitingLines.length > 0 && waitingLines[0].at <= time) {
+        textBox.innerHTML += `${waitingLines.shift().text}<br/>`;
+        textBox.scrollTop = textBox.scrollHeight;
+    }
+}
+
+function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 function paused() {
@@ -99,11 +130,15 @@ export class Autoplay {
         try {
             const aiSide = this.game.toGame().scenario.sideNorth;
             while (this.game.currentSide === aiSide && !this.game.isTerminal()) {
+                // the AI thinks in the meantime.  Checked at every decision, since the human may answer
+                // a question while this loop still waits after the AI's last command
+                const humanActionShown = this.#humanActionShown();
                 const commands = await this.decide(this.aiPlayer);
                 if (commands.length === 0) {
                     console.error("AI returned no commands");
                     return;
                 }
+                await humanActionShown;
                 await this.executeOneAtATime(commands, aiSide, graphics, this.aiPlayer);
             }
         } finally {
@@ -122,6 +157,17 @@ export class Autoplay {
         }
     }
 
+    /**
+     * The human's last action may still be animating, e.g. a unit that evades: wait until it ends,
+     * then for the usual delay.  Without a delay, do not wait.
+     */
+    async #humanActionShown() {
+        const left = this.game.animationMsLeft;
+        if (delay() > 0 && left > 0) {
+            await sleep(left + delay());
+        }
+    }
+
     async doExecuteCommand(command, graphics, player) {
         try {
             const side = this.game.currentSide;
@@ -130,11 +176,11 @@ export class Autoplay {
             if (command !== endPhaseCommand()) {
                 displayEvents([`AI (${side.name}) ${description}`]);
             }
-            displayEvents(events);
+            displayEvents(events, this.game.decorations);
             redraw(graphics, this.game);
             // with a delay, let the player watch the attack and its dice before the next move
-            const wait = delay() > 0 ? Math.max(delay(), this.game.animationMsLeft) : 0;
-            await new Promise(resolve => setTimeout(resolve, wait));
+            const wait = delay() > 0 ? Math.max(delay(), Math.ceil(this.game.animationMsLeft)) : 0;
+            await sleep(wait);
         } catch (error) {
             console.error(`Error executing ${command}`, error);
         }

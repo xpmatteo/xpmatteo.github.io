@@ -39,6 +39,21 @@ export class GraphicalContext {
         this.ctx.restore();
     }
 
+    /**
+     * A smooth curve from the first point to the last, pulled towards the middle one
+     * @param {Point[]} points three of them
+     */
+    drawCurve([from, control, to], lineWidth, color) {
+        this.ctx.save();
+        this.ctx.strokeStyle = color;
+        this.ctx.lineWidth = lineWidth;
+        this.ctx.beginPath();
+        this.ctx.moveTo(from.x, from.y);
+        this.ctx.quadraticCurveTo(control.x, control.y, to.x, to.y);
+        this.ctx.stroke();
+        this.ctx.restore();
+    }
+
     hilightHex(size, pixelCoordinate) {
         let x = size.x-10;
         let y = size.y-2;

@@ -1,5 +1,4 @@
 import { Hex } from "../../lib/hexlib.js";
-import { RESULT_LIGHT } from "../dice.js";
 import { DamageEvent, UnitKilledEvent } from "../events.js";
 import { rampage } from "../elephant_combat.js";
 import { handleLeaderOfEliminatedUnit } from "../leader_combat.js";
@@ -25,9 +24,10 @@ export const StrikeOutcome = Object.freeze({
 /**
  * The number of dice a unit rolls in close combat (also against an evading unit or a lone
  * leader).  An ordered attacker rolls its own dice plus those the card adds for the units it
- * ordered; a unit battling back or striking first rolls only its own dice.  The unit's own dice
- * may depend on its target (an elephant rolls the dice of the unit it battles) and on its
- * strength when the combat began (a full-strength warrior rolls one more die).
+ * ordered; a unit battling back or striking first rolls only its own dice, which may be fewer
+ * (a heavy chariot).  The unit's own dice may depend on its target (an elephant rolls the dice of
+ * the unit it battles) and on its strength when the combat began (a full-strength warrior rolls
+ * one more die).  The terrain limits its own dice, not those of the card.
  * @param {Unit} unit
  * @param {Game} game
  * @param {string} strike one of the Strike values
@@ -35,9 +35,11 @@ export const StrikeOutcome = Object.freeze({
  * @returns {number}
  */
 export function closeCombatDiceCount(unit, game, strike = Strike.ORDERED, target = undefined) {
-    const own = unit.closeCombatDiceAgainst(target, game);
+    const isOrdered = strike === Strike.ORDERED;
+    const normal = isOrdered ? unit.closeCombatDiceAgainst(target, game) : unit.battleBackDiceAgainst(target, game);
+    const own = Math.min(normal, game.maxCloseCombatDice(unit, target));
     const card = game.currentCard;
-    if (strike === Strike.ORDERED && card && game.isOrdered(unit)) {
+    if (isOrdered && card && game.isOrdered(unit)) {
         return own + card.closeCombatBonusDice(unit, game, game.hasMadeBonusCloseCombat(unit));
     }
     return own;
@@ -46,7 +48,7 @@ export function closeCombatDiceCount(unit, game, strike = Strike.ORDERED, target
 /**
  * The commands that resolve a close combat: the ordered attack and its battle back, the battle
  * back after ignoring a flag, and First Strike.  They share the close combat rules (swords hit
- * unless the striker is light, leader symbols score hits) and the sequence of one strike.
+ * unless the striker is light and not auxilia, leader symbols score hits) and the sequence of one strike.
  */
 export class AbstractCloseCombatCommand extends AbstractCombatCommand {
     constructor() {
@@ -107,8 +109,8 @@ export class AbstractCloseCombatCommand extends AbstractCombatCommand {
         return true;
     }
 
-    /** Light units score no hits with swords, and some units (elephants) ignore sword hits */
+    /** Light units other than auxilia score no hits with swords, and some units (elephants) ignore sword hits */
     doesSwordsResultInflictDamage(attackingUnit, defendingUnit) {
-        return attackingUnit.weight !== RESULT_LIGHT && defendingUnit.takesSwordHits(attackingUnit);
+        return attackingUnit.hitsWithSwords && defendingUnit.takesSwordHits(attackingUnit);
     }
 }

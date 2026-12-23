@@ -2,7 +2,7 @@ import { Leader } from "../model/leaders.js";
 import { Side } from "../model/side.js";
 import {
     AuxiliaInfantry, Elephant, HeavyCavalry, HeavyChariot, HeavyInfantry, LightBowsInfantry, LightCavalry,
-    LightInfantry, MediumCavalry, MediumInfantry, WarriorInfantry
+    LightInfantry, LightSlingInfantry, MediumCavalry, MediumInfantry, SacredBand, WarriorInfantry
 } from "../model/units.js";
 
 /*
@@ -24,11 +24,13 @@ const IMAGE_OF_TYPE = new Map([
     [HeavyChariot, "char"],
     [Elephant, "elephant"],
     [HeavyInfantry, "inf_hv"],
+    [SacredBand, "inf_hv"],
     [MediumInfantry, "inf_md"],
     [WarriorInfantry, "inf_war"],
     [AuxiliaInfantry, "aux"],
     [LightInfantry, "inf_lt"],
     [LightBowsInfantry, "inf_lt_bow"],
+    [LightSlingInfantry, "inf_lt_sling"],
     [Leader, "leader"],
 ]);
 

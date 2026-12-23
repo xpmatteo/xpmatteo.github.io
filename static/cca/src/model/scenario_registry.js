@@ -3,14 +3,22 @@ import { WarriorChargeScenario } from "./rule_scenarios/WarriorChargeScenario.js
 import { ElephantChargeScenario } from "./rule_scenarios/ElephantChargeScenario.js";
 import { ElephantRampageScenario } from "./rule_scenarios/ElephantRampageScenario.js";
 import {
-    AkragasScenario, BagradasScenario, FlippedScenario, HeavyVersusLightScenario, MeleeScenario, OneToOneMeleeScenario,
-    TwoOnTwoMeleeScenario,
+    AkragasScenario, BagradasScenario, CannaeScenario, CrimissosRiverScenario, DertosaScenario, FlippedScenario,
+    GreatPlainsScenario, HeavyVersusLightScenario, IlipaScenario, MeleeScenario, OneToOneMeleeScenario,
+    TicinusRiverScenario, TwoOnTwoMeleeScenario, ZamaScenario,
 } from "./scenarios.js";
 
 /** The scenarios the page can open with ?scenario=<name>, with the label the start screen shows */
 const SCENARIOS = {
-    akragas: { label: "Akragas", make: () => new AkragasScenario() },
-    bagradas: { label: "Bagradas", make: () => new BagradasScenario() },
+    akragas: { label: "001 Akragas", make: () => new AkragasScenario() },
+    crimissosRiver: { label: "002 Crimissos River", make: () => new CrimissosRiverScenario() },
+    bagradas: { label: "003 Bagradas", make: () => new BagradasScenario() },
+    ticinusRiver: { label: "004 Ticinus River", make: () => new TicinusRiverScenario() },
+    cannae: { label: "007 Cannae", make: () => new CannaeScenario() },
+    dertosa: { label: "008 Dertosa", make: () => new DertosaScenario() },
+    ilipa: { label: "013 Ilipa", make: () => new IlipaScenario() },
+    greatPlains: { label: "014 Great Plains", make: () => new GreatPlainsScenario() },
+    zama: { label: "015 Zama", make: () => new ZamaScenario() },
     melee: { label: "Melee", make: () => new MeleeScenario() },
     oneToOneMelee: { label: "One-to-one melee", make: () => new OneToOneMeleeScenario() },
     twoOnTwoMelee: { label: "Two-on-two melee", make: () => new TwoOnTwoMeleeScenario() },

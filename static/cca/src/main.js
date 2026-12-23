@@ -20,6 +20,7 @@ import loadAllImagesThen from "./view/load_all_images.js";
 import { findHexFromPixel, MAP_HEIGHT, MAP_WIDTH, resizeCanvas } from "./view/map.js";
 import { isReportKey } from "./view/report_dialog.js";
 import { showStartScreen } from "./view/start_screen.js";
+import { showUnitHelpOnHover } from "./view/unit_help_overlay.js";
 
 let canvas;
 let graphics;
@@ -59,6 +60,7 @@ function makeCanvas() {
     canvas.height = MAP_HEIGHT;
     canvas.setAttribute('aria-label', 'Battle map');
     document.getElementById('map').appendChild(canvas);
+    showUnitHelpOnHover(canvas, document.getElementById('unit-help'));
     return { canvas, graphics: new GraphicalContext(canvas.getContext('2d')) };
 }
 
@@ -176,6 +178,8 @@ async function reportFromGame() {
 function listenToUserInput() {
     // track mouse clicks
     canvas.addEventListener('click', function (event) {
+        // the AI is about to play: this click would choose for it, e.g. where its elephant retreats
+        if (autoplay.busy && game.currentSide === game.toGame().scenario.sideNorth) return;
         let hex = findHexFromPixel(canvas, event.clientX, event.clientY);
         afterHumanClick(game.onClick(hex));
     });
@@ -232,7 +236,7 @@ function listenToUserInput() {
 }
 
 function afterHumanClick(events) {
-    displayEvents(events);
+    displayEvents(events, game.decorations);
     redraw(graphics, game);
     // the human answered a question in the AI's turn (First Strike, evasion, retreat)
     aiPlaysIfItsTurn();

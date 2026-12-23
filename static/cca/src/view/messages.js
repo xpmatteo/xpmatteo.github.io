@@ -1,21 +1,32 @@
 import { BattleBackEvent, DamageEvent } from "../model/events.js";
 
 /**
- * The lines the log panel shows for some events.  A battle back is followed by the damage it
- * makes: the two become one line, since the dice it rolls are in the damage line.
+ * A line of the log panel, the event it tells, and which of the event's rolls it tells (0 unless
+ * it is a re-roll of an elephant)
+ * @typedef {{text: string, event: GameEvent|string, roll: number}} MessageLine
+ */
+
+/**
+ * The lines the log panel shows for some events.  An attack has a line for each roll: the first
+ * one, then every re-roll of an elephant.  A battle back is followed by the damage it makes: the
+ * two are told together, since the dice it rolls are in the damage event.
  * @param {(GameEvent|string)[]} events
- * @returns {string[]}
+ * @returns {MessageLine[]}
  */
 export function messageLines(events) {
     const lines = [];
+    const addAttack = (event, verb) =>
+        event.describeRolls(verb).forEach((text, roll) => lines.push({ text, event, roll }));
     for (let i = 0; i < events.length; i++) {
         const event = events[i];
         const next = events[i + 1];
         if (event instanceof BattleBackEvent && next instanceof DamageEvent) {
-            lines.push(next.describe("battles back against"));
+            addAttack(next, "battles back against");
             i++;
+        } else if (event instanceof DamageEvent) {
+            addAttack(event, "attacks");
         } else {
-            lines.push(event.toString());
+            lines.push({ text: event.toString(), event, roll: 0 });
         }
     }
     return lines;

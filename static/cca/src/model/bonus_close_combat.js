@@ -7,6 +7,14 @@
 import { WarriorInfantry } from "./units.js";
 
 /**
+ * @param {Unit} unit
+ * @returns {boolean} true for the units that may make a bonus close combat without a leader
+ */
+export function battlesTwiceWithoutLeader(unit) {
+    return unit.isMountedUnit() || unit instanceof WarriorInfantry;
+}
+
+/**
  * The single place that decides which units may make a bonus close combat after a
  * momentum advance.  Per the rules: mounted units (cavalry, chariots, elephants, and also
  * camels, which we do not have yet), warriors, with or without a leader, and
@@ -16,7 +24,7 @@ import { WarriorInfantry } from "./units.js";
  * @returns {boolean}
  */
 export function isEligibleForBonusCloseCombat(unit, game) {
-    if (unit.isMountedUnit() || unit instanceof WarriorInfantry) {
+    if (battlesTwiceWithoutLeader(unit)) {
         return true;
     }
     const hex = game.hexOfUnit(unit);

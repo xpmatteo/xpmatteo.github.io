@@ -231,6 +231,10 @@ export class InteractiveGame {
         this.#game.foreachUnit(f);
     }
 
+    get terrain() {
+        return this.#game.terrain;
+    }
+
     foreachHex(f) {
         this.#game.foreachHex(f);
     }

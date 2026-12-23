@@ -63,7 +63,7 @@ export class AbstractCombatCommand extends Command {
             : { diceResults: game.roll(diceCount), rerollRounds: [] };
 
         const leaderSymbolsHit = this.leaderSymbolsScoreHits() &&
-            game.hasLeaderBenefitInCloseCombat(attackingUnit, attackingHex);
+            (attackingUnit.hitsWithLeaderSymbols || game.hasLeaderBenefitInCloseCombat(attackingUnit, attackingHex));
         const hits = defendingUnit.calculateDamage(diceResults, combat.swordsHit, leaderSymbolsHit) -
             defendingUnit.ignoredHits(combat, diceResults);
         const strength = game.unitStrength(defendingUnit);

@@ -1,9 +1,13 @@
 import { features, weightVector } from "./features.js";
+import { withoutGivingUpAttacks } from "./good_attacks.js";
 import { GreedyPlayer } from "./greedy_player.js";
 import { IsmctsNode } from "./IsmctsNode.js";
 import { LEARNED_WEIGHTS } from "./learned_weights.js";
 import { makePlans, offersMoves, PlanCommand } from "./movement_plans.js";
-import { eagernessToAdvance, scoreFormation, scoreMcts, shareOfUnitsNotEngaged } from "./score.js";
+import { likelyOrders } from "./order_choice.js";
+import {
+    eagernessToAdvance, needToOpenTheBattle, scoreFormation, scoreMcts, shareOfUnitsNotEngaged,
+} from "./score.js";
 import { withoutWastedCards } from "./wasted_cards.js";
 
 /**
@@ -16,6 +20,14 @@ import { withoutWastedCards } from "./wasted_cards.js";
  * @property {Object} [settings]
  * @property {{command: string, side: string, visits: number, value: number, availability: number}[]} [children]
  * @property {string} [tree] two levels of the tree, as text
+ */
+
+/**
+ * @typedef {Object} FormationValues see scoreFormation
+ * @property {number} support
+ * @property {Map<Side, number>} advance
+ * @property {Map<Side, number>} looseAdvance
+ * @property {number} banner for each banner won, less those lost: see bannerInRows
  */
 
 /**
@@ -45,6 +57,14 @@ export class IsmctsPlayer {
         evaluation: "handmade",
         /** of the learned evaluation, by feature name */
         weights: LEARNED_WEIGHTS,
+        /** learned evaluation: what each row a unit advances adds to the logit, if its side must open the
+         *  battle (see needToOpenTheBattle).  The weights alone leave the stronger side in its line */
+        learnedAdvanceValue: 0.1,
+        /** learned evaluation: while a side must open the battle, each banner adds as much as this many rows of
+         *  advance, for both sides.  Without it the AI marches past an easy kill */
+        bannerInRows: 4,
+        /** the search does not end a battle phase while there is a good attack: see withoutGivingUpAttacks */
+        takeGoodAttacks: false,
         /** handmade evaluation: material score that maps to a reward of tanh(1) ~ 0.76 */
         evaluationScale: 300,
         /** material score of each supported unit (a lost block is 10): see scoreFormation */
@@ -52,6 +72,9 @@ export class IsmctsPlayer {
         /** material score of each row a unit advances, up to the middle of the board; less for
          *  the weaker side: see eagernessToAdvance */
         advanceValue: 5,
+        /** material score of each row for a unit that is not supported, if its side must open the battle:
+         *  see needToOpenTheBattle.  With 0 the stronger side wastes its turns behind its line */
+        looseAdvanceValue: 5,
         /** the formation counts less as the two lines meet: see shareOfUnitsNotEngaged.  With it,
          *  5/5 won 51.5% of 2240 games against the AI without formation; without it, 48% of 1032 */
         formationFades: true,
@@ -63,11 +86,20 @@ export class IsmctsPlayer {
         wideningC: 1,
         wideningAlpha: 0.5,
         maxPlans: 64,
+        /** progressive widening of the orders below the root: a node visited n times offers the
+         *  (n+1)^orderWideningAlpha most likely ones (see likelyOrders).  1: all, always */
+        orderWideningAlpha: 1,
+        /** this share of a search for the card to play is divided equally among the cards in hand.  A card starts
+         *  low until the search finds good orders and moves for it: without this, a card that allows a kill
+         *  may be dropped after a dozen visits, before the attack is found */
+        fairCardShare: 0,
         /** probability that a plan > 0 deviates from the heuristic for each unit;
          *  0.6 won 62/100 against greedy on twoOnTwoMelee, against 44/100 without plans */
         planDeviation: 0.6,
         /** plans do not move a unit away from the enemy without a reason: see mayFallBack */
         holdGround: true,
+        /** a plan that moves nobody, when nobody can attack, plays plan 0 instead: see playPlan */
+        moveSomeone: false,
         /** if set, a search also stops after this many milliseconds */
         timeLimitMs: undefined,
         /** the same in phases that do not require deep thought; timeLimitMs if undefined */
@@ -97,20 +129,24 @@ export class IsmctsPlayer {
             this.#weights = weightVector(this.args.weights);
         }
         this.greedy = new GreedyPlayer();
-        this.plans = makePlans(this.args.maxPlans, this.args.planDeviation, this.args.holdGround);
+        this.plans = makePlans(this.args.maxPlans, this.args.planDeviation, this.args.holdGround,
+            this.args.moveSomeone);
     }
 
     /**
      * The commands the search chooses from at a node: plans instead of single moves in
-     * movement phases, as many as progressive widening allows
+     * movement phases, and the most likely orders, as many as progressive widening allows
      * @param {Game} game
      * @param {IsmctsNode} node
      * @returns {Command[]}
      */
     candidateCommands(game, node) {
-        const commands = withoutWastedCards(game, game.validCommands());
+        let commands = withoutWastedCards(game, game.validCommands());
+        if (this.args.takeGoodAttacks) commands = withoutGivingUpAttacks(game, commands);
         if (!this.args.usePlans || !offersMoves(game, commands)) {
-            return commands;
+            // the root decides the real orders: there all of them get a chance
+            return this.args.orderWideningAlpha >= 1 || node.parent === null ? commands :
+                likelyOrders(game, commands, Math.ceil(Math.pow(node.visits + 1, this.args.orderWideningAlpha)));
         }
         const allowed = Math.ceil(this.args.wideningC * Math.pow(node.visits + 1, this.args.wideningAlpha));
         return this.plans.slice(0, Math.min(this.args.maxPlans, allowed));
@@ -184,17 +220,26 @@ export class IsmctsPlayer {
     /**
      * Judged once, on the real position: a kill imagined by the search must not change the plan
      * @param {Game} game
-     * @returns {{support: number, advance: Map<Side, number>}|null} see scoreFormation; null with
-     *   the learned evaluation, which does not use it
+     * @returns {FormationValues} in points of material for the handmade evaluation, in logits for the
+     *   learned one, which has its own weight for support
      */
     #formationValues(game) {
-        if (this.#weights) return null;
         const weight = this.args.formationFades ? shareOfUnitsNotEngaged(game) : 1;
         const sides = [game.currentSide, game.opposingSide(game.currentSide)];
+        if (this.#weights) {
+            const advance = new Map(sides.map(side =>
+                [side, this.args.learnedAdvanceValue * weight * needToOpenTheBattle(game, side)]));
+            // at most one side must open the battle
+            const banner = this.args.bannerInRows * Math.max(...advance.values());
+            return { support: 0, advance, looseAdvance: advance, banner };
+        }
         return {
             support: this.args.supportValue * weight,
+            banner: 0, // scoreMcts counts the banners
             advance: new Map(sides.map(side =>
                 [side, this.args.advanceValue * weight * eagernessToAdvance(game, side)])),
+            looseAdvance: new Map(sides.map(side =>
+                [side, this.args.looseAdvanceValue * weight * needToOpenTheBattle(game, side)])),
         };
     }
 
@@ -257,23 +302,42 @@ export class IsmctsPlayer {
      * @param {Game} game a determinization, which will be modified
      * @param {IsmctsNode} root
      * @param {Side} observer
-     * @param {{support: number, advance: Map<Side, number>}|null} formationValues see #formationValues
+     * @param {FormationValues} formationValues see #formationValues
      */
     iterate(game, root, observer, formationValues) {
         let node = root;
         const exploration = this.args.explorationFactor * (this.args.explorationBySpread ? root.rewardSpread() : 1);
         while (!game.isTerminal()) {
             const side = game.currentSide;
-            const [child, command, isNew] = node.select(side, this.candidateCommands(game, node), exploration);
+            let candidates = this.candidateCommands(game, node);
+            if (node === root) candidates = this.#neglectedCard(root, side, candidates) ?? candidates;
+            const [child, command, isNew] = node.select(side, candidates, exploration);
             game.executeCommand(command);
             node = child;
             if (isNew) break;
         }
         // before the rollout, whose random moves break any formation
-        const formation = formationValues === null ? 0 :
-            scoreFormation(game, observer, formationValues.support, formationValues.advance);
+        const formation = scoreFormation(game, observer, formationValues.support, formationValues.advance,
+            formationValues.looseAdvance);
         this.rollout(game);
-        node.backPropagate(this.evaluate(game, observer, formation), observer);
+        const banners = formationValues.banner *
+            (game.bannersLostBy(game.opposingSide(observer)) - game.bannersLostBy(observer));
+        node.backPropagate(this.evaluate(game, observer, formation + banners), observer);
+    }
+
+    /**
+     * @param {IsmctsNode} root
+     * @param {Side} side
+     * @param {Command[]} commands
+     * @returns {Command[]|undefined} the least visited card, alone, if it had less than its part of
+     *   fairCardShare; undefined if there is none, or if the choice is not among cards
+     */
+    #neglectedCard(root, side, commands) {
+        if (this.args.fairCardShare === 0 || !commands.every(command => command.card)) return undefined;
+        const visits = commands.map(command => root.child(side, command)?.visits ?? 0);
+        const least = Math.min(...visits);
+        return least < root.visits * this.args.fairCardShare / commands.length ?
+            [commands[visits.indexOf(least)]] : undefined;
     }
 
     /** @param {Game} game */
@@ -294,7 +358,7 @@ export class IsmctsPlayer {
     /**
      * @param {Game} game
      * @param {Side} side
-     * @param {number} formation score to add for the formation of the two sides (handmade evaluation)
+     * @param {number} formation score to add for the formation of the two sides, and for the banners
      * @returns {number} the reward for side, in [-1, 1]
      */
     evaluate(game, side, formation = 0) {
@@ -302,7 +366,7 @@ export class IsmctsPlayer {
             return game.gameStatus.side === side ? 1 : -1;
         }
         if (this.#weights) {
-            return this.#learnedReward(game, side);
+            return this.#learnedReward(game, side, formation);
         }
         return Math.tanh((scoreMcts(game, side) + formation) / this.args.evaluationScale);
     }
@@ -310,11 +374,12 @@ export class IsmctsPlayer {
     /**
      * @param {Game} game
      * @param {Side} side
+     * @param {number} formation
      * @returns {number} 2p - 1, where p is the probability that side wins
      */
-    #learnedReward(game, side) {
+    #learnedReward(game, side, formation) {
         const values = features(game, side);
-        let logit = 0;
+        let logit = formation;
         for (let i = 0; i < values.length; i++) {
             logit += this.#weights[i] * values[i];
         }
@@ -356,8 +421,9 @@ export class IsmctsPlayer {
     toString() {
         const a = this.args;
         const plans = a.usePlans ? `plans=${a.wideningC}*n^${a.wideningAlpha} dev=${a.planDeviation}` : "no plans";
-        const evaluation = a.evaluation === "learned" ? "evaluation=learned" :
-            `evaluation=handmade, formation=${a.supportValue}/${a.advanceValue}${a.formationFades ? " fading" : ""}`;
+        const evaluation = a.evaluation === "learned" ? `evaluation=learned, advance=${a.learnedAdvanceValue}` :
+            `evaluation=handmade, formation=${a.supportValue}/${a.advanceValue}/${a.looseAdvanceValue}` +
+            (a.formationFades ? " fading" : "");
         return `IsmctsPlayer(${a.iterations}, c=${a.explorationFactor}${a.explorationBySpread ? "*spread" : ""}, rollout=${a.rollout}/${a.rolloutLength}, ${evaluation}, ${plans}${a.note ? ", " + a.note : ""})`;
     }
 }

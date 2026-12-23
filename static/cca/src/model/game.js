@@ -12,6 +12,7 @@ import { Hand } from "./Hand.js";
 import { randomShuffleArray, seededRandom } from "../lib/random.js";
 import { unitFooting, walk } from "./paths.js";
 import { PlayCardPhase } from "./phases/play_card_phase.js";
+import { hillBlocksLineOfSight, maxCloseCombatDice, maxRangedCombatDice } from "./terrain.js";
 import { Unit } from "./units.js";
 
 /**
@@ -406,12 +407,64 @@ export class Game {
         return this.scenario.gameStatus(this);
     }
 
+    /** @returns {ReadonlyMap<Hex, Terrain>} the hexes that are not open ground */
+    get terrain() {
+        return this.scenario.terrain;
+    }
+
+    /**
+     * @param {Hex} hex
+     * @returns {boolean} true if no unit or leader may enter the hex
+     */
+    isImpassable(hex) {
+        const terrain = this.scenario.terrain.get(hex);
+        return terrain !== undefined && terrain.isImpassable === true;
+    }
+
+    /**
+     * @param {Hex} hex
+     * @returns {boolean} true if a unit or leader who moves into the hex must stop there
+     */
+    stopsMovement(hex) {
+        const terrain = this.scenario.terrain.get(hex);
+        return terrain !== undefined && terrain.stopsMovement === true;
+    }
+
+    /**
+     * @param {Hex} hex where a unit is
+     * @returns {boolean} true if the unit entered this turn a hex that stops movement: it may move no further
+     */
+    wasStoppedByTerrain(hex) {
+        return this.stopsMovement(hex) && this.unitHasMoved(hex);
+    }
+
+    /**
+     * @param {Unit} unit
+     * @param {Unit|Leader} [target] the unit or lone leader it battles
+     * @returns {number} the most dice that the terrain allows, Infinity if there is no limit
+     */
+    maxCloseCombatDice(unit, target) {
+        const terrain = this.scenario.terrain;
+        if (terrain.size === 0) return Infinity;
+        const targetHex = target && (target.isLeader ? this.hexOfLeader(target) : this.hexOfUnit(target));
+        return maxCloseCombatDice(unit, terrain.get(this.hexOfUnit(unit)), terrain.get(targetHex));
+    }
+
+    /**
+     * @param {Hex} fromHex the hex of the unit that shoots
+     * @returns {number} the most dice that the terrain allows, Infinity if there is no limit
+     */
+    maxRangedCombatDice(fromHex) {
+        return maxRangedCombatDice(this.scenario.terrain.get(fromHex));
+    }
+
     opposingSide(side) {
         return this.scenario.opposingSide(side);
     }
 
     /**
-     * The hexes a piece can step back to when it retreats or evades
+     * The hexes that come next when a piece retreats or evades; the footing (see paths.js) says
+     * whether it may enter them
      * @param {Hex} hex
      * @param {Side} side
      * @returns {Hex[]} the neighbors towards the side's own edge of the map, without those off the map
@@ -463,9 +516,16 @@ export class Game {
         return this.board.hexOfUnit(unit);
     }
 
-    /** @returns {boolean} true if nobody can shoot through the hex */
-    blocksLineOfSight(hex) {
-        return this.board.blocksLineOfSight(hex);
+    /**
+     * @param {Hex} hex
+     * @param {Hex} fromHex
+     * @param {Hex} toHex
+     * @returns {boolean} true if a unit, a leader or a hill in hex hides fromHex and toHex from each other
+     */
+    blocksLineOfSight(hex, fromHex, toHex) {
+        if (this.board.blocksLineOfSight(hex)) return true;
+        const terrain = this.scenario.terrain;
+        return terrain.size > 0 && hillBlocksLineOfSight(terrain.get(hex), terrain.get(fromHex), terrain.get(toHex));
     }
 
     subtractOffMap(hexes) {
@@ -473,6 +533,7 @@ export class Game {
     }
 
     placeUnit(hex, unit) {
+        this.#checkNotImpassable(hex);
         this.board.placeUnit(hex, unit);
         this.unitStrengths.set(unit, unit.initialStrength);
     }
@@ -480,7 +541,14 @@ export class Game {
     // ---- leaders ----
 
     placeLeader(hex, leader) {
+        this.#checkNotImpassable(hex);
         this.board.placeLeader(hex, leader);
+    }
+
+    #checkNotImpassable(hex) {
+        if (this.isImpassable(hex)) {
+            throw new Error(`Hex ${hex} is impassable: ${this.terrain.get(hex).name}`);
+        }
     }
 
     /**

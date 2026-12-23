@@ -11,7 +11,9 @@
       the elephant could not retreat, and an enemy leader in the way is removed (a banner).
 */
 import { RESULT_LEADER } from "./dice.js";
-import { BlockedRetreatEvent, LeaderKilledEvent, RampageEvent, RetreatLossEvent, UnitKilledEvent } from "./events.js";
+import {
+    BlockedRetreatEvent, LeaderKilledEvent, RampageEvent, RampageStartEvent, RetreatLossEvent, UnitKilledEvent,
+} from "./events.js";
 import { checkLeaderOfDamagedUnit, handleLeaderOfEliminatedUnit, startLeaderEvade } from "./leader_combat.js";
 
 /**
@@ -25,7 +27,7 @@ import { checkLeaderOfDamagedUnit, handleLeaderOfEliminatedUnit, startLeaderEvad
  */
 export function rampage(game, elephantHex) {
     const elephant = game.unitAt(elephantHex);
-    const events = [];
+    const events = [new RampageStartEvent(elephant, elephantHex)];
     for (const hex of game.neighbors(elephantHex)) {
         if (game.isTerminal()) break;
         const unit = game.unitAt(hex);

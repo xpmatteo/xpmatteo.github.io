@@ -29,7 +29,7 @@ export const IMAGE_URLS = [
     'images/units/car_inf_hv.png',
     'images/units/car_inf_lt.png',
     'images/units/car_inf_lt_bow.png',
-    'images/units/car_inf_lt_slings.png',
+    'images/units/car_inf_lt_sling.png',
     'images/units/car_inf_md.png',
     'images/units/car_inf_war.png',
     'images/units/car_leader.png',

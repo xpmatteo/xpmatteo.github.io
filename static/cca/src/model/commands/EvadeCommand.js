@@ -1,5 +1,5 @@
 import { Hex } from "../../lib/hexlib.js";
-import { DamageEvent, DefenderEvasionEvent, UnitKilledEvent } from "../events.js";
+import { DamageEvent, DefenderEvasionEvent, EvasionMoveEvent, UnitKilledEvent } from "../events.js";
 import { closeCombatDiceCount, Strike } from "./abstract_close_combat_command.js";
 import { Command } from "./commands.js";
 import { checkLeaderOfDamagedUnit, handleLeaderOfEliminatedUnit } from "../leader_combat.js";
@@ -23,7 +23,9 @@ class EvadeCommand extends Command {
         const diceResults = game.roll(closeCombatDiceCount(attackingUnit, game, Strike.ORDERED, evadingUnit));
         const damage = evadingUnit.calculateDamage(diceResults, false);
         /** @type {GameEvent[]} */
-        const events = [new DefenderEvasionEvent(this.toHex, this.fromHex),
+        const events = [
+            new DefenderEvasionEvent(evadingUnit, game.unitStrength(evadingUnit), game.leaderAt(this.fromHex),
+                this.toHex, this.fromHex),
             new DamageEvent(attackingUnit, evadingUnit, this.fromHex, damage, diceResults, this.attackerHex)];
         const eliminated = damage >= game.unitStrength(evadingUnit);
         if (damage > 0 && !eliminated) {
@@ -37,6 +39,7 @@ class EvadeCommand extends Command {
             events.push(...handleLeaderOfEliminatedUnit(game, this.fromHex));
         } else {
             game.moveUnit(this.toHex, this.fromHex);
+            events.push(new EvasionMoveEvent(evadingUnit, this.toHex, this.fromHex));
         }
         return events;
     }

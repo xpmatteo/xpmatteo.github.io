@@ -34,22 +34,67 @@ export class DamageEvent extends GameEvent {
         return this.describe("attacks");
     }
 
+    /** @returns {DiceResult[][]} the dice of the first roll, then those of each round of re-rolls */
+    get rolls() {
+        const rerolled = this.rerollRounds.reduce((sum, n) => sum + n, 0);
+        let start = this.diceResults.length - rerolled;
+        const rolls = [this.diceResults.slice(0, start)];
+        for (const n of this.rerollRounds) {
+            rolls.push(this.diceResults.slice(start, start + n));
+            start += n;
+        }
+        return rolls;
+    }
+
     /**
      * @param {string} verb what the attacking unit does, e.g. "battles back against"
      * @returns {string}
      */
     describe(verb) {
-        const result = this.damage === 0 ? "no damage" : `${this.damage} damage`;
-        const rerolled = this.rerollRounds.reduce((sum, n) => sum + n, 0);
-        let start = this.diceResults.length - rerolled;
-        const parts = [`rolls ${this.diceResults.slice(0, start).join(", ")}`];
-        for (const n of this.rerollRounds) {
-            parts.push(`re-rolls ${n} ${n === 1 ? "sword" : "swords"}: ` +
-                this.diceResults.slice(start, start + n).join(", "));
-            start += n;
-        }
-        parts.push(result);
-        return `${this.attackingUnit} ${verb} ${this.defendingUnit} at ${this.hex}: ${parts.join("; ")}`;
+        return `${this.#describeAttack(verb)}: ${[...this.#describeDice(), this.#describeResult()].join("; ")}`;
+    }
+
+    /**
+     * Like describe(), in one line for each roll; the damage is in the last one
+     * @param {string} verb
+     * @returns {string[]}
+     */
+    describeRolls(verb) {
+        const [first, ...rerolls] = this.#describeDice();
+        const lines = [`${this.#describeAttack(verb)}: ${first}`, ...rerolls.map(r => `${this.attackingUnit} ${r}`)];
+        lines[lines.length - 1] += `; ${this.#describeResult()}`;
+        return lines;
+    }
+
+    #describeAttack(verb) {
+        return `${this.attackingUnit} ${verb} ${this.defendingUnit} at ${this.hex}`;
+    }
+
+    #describeDice() {
+        return this.rolls.map((roll, i) => i === 0
+            ? `rolls ${roll.join(", ")}`
+            : `re-rolls ${roll.length} ${roll.length === 1 ? "sword" : "swords"}: ${roll.join(", ")}`);
+    }
+
+    #describeResult() {
+        return this.damage === 0 ? "no damage" : `${this.damage} damage`;
+    }
+}
+
+/** An elephant that must retreat goes on a rampage over the units and lone leaders next to it, if any */
+export class RampageStartEvent extends GameEvent {
+    /**
+     * @param {Unit} elephant
+     * @param {Hex} hex
+     */
+    constructor(elephant, hex) {
+        super();
+        this.elephant = elephant;
+        this.hex = hex;
+    }
+
+    toString() {
+        return `${this.elephant} at ${this.hex} goes on a rampage`;
     }
 }
 
@@ -168,15 +213,45 @@ export class SideSwitchedTo extends GameEvent {
     }
 }
 
+/** A unit attacked in close combat evades: the attacker rolls its dice before the unit moves */
 export class DefenderEvasionEvent extends GameEvent {
-    constructor(toHex, fromHex) {
+    /**
+     * @param {Unit} unit
+     * @param {number} strength the blocks of the unit before the attacker rolls
+     * @param {Leader|undefined} leader the leader attached to the unit
+     * @param {Hex} toHex where the unit goes if it survives
+     * @param {Hex} fromHex
+     */
+    constructor(unit, strength, leader, toHex, fromHex) {
         super();
-        this.fromHex = fromHex;
+        this.unit = unit;
+        this.strength = strength;
+        this.leader = leader;
         this.toHex = toHex;
+        this.fromHex = fromHex;
     }
 
     toString() {
-        return `Defender evades to ${this.toHex}`;
+        return `${this.unit} at ${this.fromHex} evades`;
+    }
+}
+
+/** The evading unit survived the attacker's dice, and moves */
+export class EvasionMoveEvent extends GameEvent {
+    /**
+     * @param {Unit} unit
+     * @param {Hex} toHex
+     * @param {Hex} fromHex
+     */
+    constructor(unit, toHex, fromHex) {
+        super();
+        this.unit = unit;
+        this.toHex = toHex;
+        this.fromHex = fromHex;
+    }
+
+    toString() {
+        return `${this.unit} moves from ${this.fromHex} to ${this.toHex}`;
     }
 }
 

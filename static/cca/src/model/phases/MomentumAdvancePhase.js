@@ -19,7 +19,8 @@ export class MomentumAdvancePhase extends Phase {
     }
 
     validCommands(game) {
-        if (game.unitAt(this.toHex) || game.leaderAt(this.toHex)) {
+        // out of a ford advances only a unit that was there at the start of the turn
+        if (game.unitAt(this.toHex) || game.leaderAt(this.toHex) || game.wasStoppedByTerrain(this.fromHex)) {
             return [makeSkipMomentumAdvanceCommand(this.fromHex)];
         }
         return [makeMomentumAdvanceCommand(this.toHex, this.fromHex), makeSkipMomentumAdvanceCommand(this.fromHex)];
