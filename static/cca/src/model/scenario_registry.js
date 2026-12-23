@@ -8,7 +8,7 @@ import {
     TicinusRiverScenario, TwoOnTwoMeleeScenario, ZamaScenario,
 } from "./scenarios.js";
 
-/** The scenarios the page can open with ?scenario=<name>, with the label the start screen shows */
+/** The scenarios the page can open with ?scenario=<name>, with their label.  The start screen offers only the numbered ones */
 const SCENARIOS = {
     akragas: { label: "001 Akragas", make: () => new AkragasScenario() },
     crimissosRiver: { label: "002 Crimissos River", make: () => new CrimissosRiverScenario() },
@@ -34,11 +34,14 @@ const SCENARIOS = {
 
 export const SCENARIO_NAMES = Object.keys(SCENARIOS);
 
+/** The scenarios of the base game, whose label starts with their number: the ones the start screen offers */
+export const NUMBERED_SCENARIO_NAMES = SCENARIO_NAMES.filter(name => /^\d{3} /.test(SCENARIOS[name].label));
+
 export const DEFAULT_SCENARIO_NAME = "akragas";
 
 /**
  * @param {string} name
- * @returns {string} what the start screen calls the scenario
+ * @returns {string} what the page calls the scenario
  */
 export function scenarioLabel(name) {
     return (SCENARIOS[name] || SCENARIOS[DEFAULT_SCENARIO_NAME]).label;

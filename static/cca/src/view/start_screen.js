@@ -1,4 +1,6 @@
-import { DEFAULT_SCENARIO_NAME, makeScenario, SCENARIO_NAMES, scenarioLabel } from "../model/scenario_registry.js";
+import {
+    DEFAULT_SCENARIO_NAME, makeScenario, NUMBERED_SCENARIO_NAMES, scenarioLabel,
+} from "../model/scenario_registry.js";
 
 /**
  * The sides the human may play in a scenario, South first.  The human always plays South: to play
@@ -32,7 +34,7 @@ export function showStartScreen(screen) {
     const scenarioSelect = /** @type {HTMLSelectElement} */ (screen.querySelector("#scenario-select"));
     const sides = screen.querySelector("#side-choice");
 
-    for (const name of SCENARIO_NAMES) {
+    for (const name of NUMBERED_SCENARIO_NAMES) {
         const option = document.createElement("option");
         option.value = name;
         option.textContent = scenarioLabel(name);
